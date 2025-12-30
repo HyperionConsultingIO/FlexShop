@@ -327,6 +327,48 @@ def create_job_from_matrix(
     return job
 
 
+def create_job_from_dict(data: dict) -> Job:
+    """
+    Create a job from a dictionary configuration.
+
+    Args:
+        data: Dictionary with job configuration containing:
+            - id: Job identifier
+            - name: Job name
+            - tasks: List of task configurations with:
+                - operation_index: Operation sequence number
+                - operation_type: Type of operation
+                - compatible_machines: List of machine IDs
+                - processing_times: Dict of machine_id -> duration
+            - due_date: Optional deadline
+            - release_time: Optional earliest start time
+            - weight: Optional importance weight
+
+    Returns:
+        Configured Job instance
+    """
+    job = Job(
+        id=data["id"],
+        name=data.get("name", f"Job {data['id']}"),
+        due_date=data.get("due_date"),
+        release_time=data.get("release_time", 0.0),
+        weight=data.get("weight", 1.0)
+    )
+
+    for task_data in data.get("tasks", []):
+        # Convert processing_times keys to int if they're strings
+        processing_times = {
+            int(k): v for k, v in task_data.get("processing_times", {}).items()
+        }
+        job.add_task(
+            operation_type=task_data.get("operation_type", task_data.get("operation_index", 0)),
+            compatible_machines=task_data.get("compatible_machines", []),
+            processing_times=processing_times
+        )
+
+    return job
+
+
 def create_flexible_job(
     job_id: int,
     name: str,

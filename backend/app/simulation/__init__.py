@@ -14,7 +14,7 @@ Key components:
 from .events import Event, EventType, EventQueue
 from .clock import SimulationClock
 from .statistics import SimulationStatistics, MetricsCollector
-from .engine import SimulationEngine, SimulationState
+from .engine import SimulationEngine, SimulationState, create_simulation
 
 __all__ = [
     "Event",
@@ -25,4 +25,5 @@ __all__ = [
     "MetricsCollector",
     "SimulationEngine",
     "SimulationState",
+    "create_simulation",
 ]
