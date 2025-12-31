@@ -506,10 +506,12 @@ class SimulationEngine:
 
         # Record decision
         product.record_decision(
-            strategy_code,
-            context.__dict__,
-            selected_machine.id,
-            self.clock.current_time
+            task_index=product.current_task_index,
+            strategy_used=strategy_code,
+            machine_selected=selected_machine.id,
+            available_machines=[m.id for m in available],
+            context=context.__dict__,
+            current_time=self.clock.current_time
         )
 
         # Assign task to machine
@@ -711,10 +713,14 @@ def create_simulation(
 
     learning_config = LearningConfig(enabled=learning_enabled)
 
+    # Valid SimulationConfig parameters
+    valid_params = {'realtime_speed', 'max_time', 'product_entry_mode', 'batch_size', 'arrival_interval'}
+    filtered_kwargs = {k: v for k, v in kwargs.items() if k in valid_params}
+
     config = SimulationConfig(
         mode=mode,
         learning=learning_config,
-        **{k: v for k, v in kwargs.items() if k in SimulationConfig.__dataclass_fields__}
+        **filtered_kwargs
     )
 
     return SimulationEngine(workshop, config)
