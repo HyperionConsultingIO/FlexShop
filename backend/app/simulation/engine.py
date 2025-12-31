@@ -93,15 +93,12 @@ class SimulationEngine:
 
         # Core simulation components
         self.clock = SimulationClock(
-            is_real_time=(self.config.mode == SimulationMode.REAL_TIME),
-            speed_factor=self.config.speed_factor
+            is_real_time=(self.config.mode == SimulationMode.REALTIME),
+            speed_factor=self.config.realtime_speed
         )
         self.event_queue = EventQueue()
         self.statistics = SimulationStatistics()
-        self.metrics_collector = MetricsCollector(
-            self.statistics,
-            snapshot_interval=self.config.snapshot_interval
-        )
+        self.metrics_collector = MetricsCollector(self.statistics)
 
         # Learning components
         self.learning_params = LearningParameters(
