@@ -118,7 +118,7 @@ async def create_simulation_endpoint(request: CreateSimulationRequest):
     # Map mode
     mode_map = {
         SimulationModeEnum.FAST: SimulationMode.FAST,
-        SimulationModeEnum.REAL_TIME: SimulationMode.REAL_TIME,
+        SimulationModeEnum.REAL_TIME: SimulationMode.REALTIME,
         SimulationModeEnum.STEP: SimulationMode.STEP
     }
 
