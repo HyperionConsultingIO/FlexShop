@@ -1,0 +1,48 @@
+# FlexShop Docker Compose - Development Overrides
+# Use with: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# This configuration adds:
+# - Hot-reload for backend and frontend
+# - Volume mounts for live code changes
+# - Debug logging
+
+services:
+  backend:
+    build:
+      target: builder  # Use builder stage for dev dependencies
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./configs:/app/configs:ro
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=DEBUG
+      - DEBUG=true
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+    environment:
+      - NODE_ENV=development
+    command: npm run dev -- --host 0.0.0.0
+
+  postgres:
+    environment:
+      - POSTGRES_PASSWORD=devpassword  # Simple password for local dev only
+
+  # Disable optional services in dev by default
+  celery-worker:
+    profiles:
+      - never  # Disable in dev
+
+  prometheus:
+    profiles:
+      - never
+
+  grafana:
+    profiles:
+      - never

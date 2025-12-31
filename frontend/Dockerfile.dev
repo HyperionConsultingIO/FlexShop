@@ -1,0 +1,22 @@
+# FlexShop Frontend - Development Dockerfile
+# For hot-reload during development
+
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install dependencies
+COPY package.json package-lock.json* yarn.lock* pnpm-lock.yaml* ./
+
+RUN if [ -f package-lock.json ]; then npm ci; \
+    elif [ -f yarn.lock ]; then yarn install --frozen-lockfile; \
+    elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm install --frozen-lockfile; \
+    else npm install; fi
+
+# Copy source (will be overridden by volume mount in dev)
+COPY . .
+
+EXPOSE 5173
+
+# Vite dev server with hot reload
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

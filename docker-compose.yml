@@ -1,7 +1,12 @@
 # FlexShop Docker Compose Configuration
 # One-command deployment of the entire system
-
-version: "3.9"
+#
+# Usage:
+#   cp .env.example .env  # Configure your environment
+#   docker-compose up -d  # Start all services
+#
+# For development with hot-reload:
+#   docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
 
 services:
   # Backend API Server
@@ -13,12 +18,12 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://flexshop:flexshop@postgres:5432/flexshop
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-flexshop}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}@postgres:5432/${POSTGRES_DB:-flexshop}
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - ENVIRONMENT=development
-      - LOG_LEVEL=INFO
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     depends_on:
       postgres:
         condition: service_healthy
@@ -26,7 +31,6 @@ services:
         condition: service_healthy
     volumes:
       - ./configs:/app/configs:ro
-      - ./models:/app/models
     networks:
       - flexshop-network
     restart: unless-stopped
@@ -36,36 +40,14 @@ services:
       timeout: 10s
       retries: 3
 
-  # Celery Worker for background tasks
-  celery-worker:
-    build:
-      context: .
-      dockerfile: Dockerfile.backend
-    container_name: flexshop-celery
-    command: celery -A flexshop.infrastructure.celery worker --loglevel=info
-    environment:
-      - DATABASE_URL=postgresql://flexshop:flexshop@postgres:5432/flexshop
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-    depends_on:
-      - backend
-      - redis
-    volumes:
-      - ./configs:/app/configs:ro
-      - ./models:/app/models
-    networks:
-      - flexshop-network
-    restart: unless-stopped
-
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
     container_name: flexshop-postgres
     environment:
-      - POSTGRES_USER=flexshop
-      - POSTGRES_PASSWORD=flexshop
-      - POSTGRES_DB=flexshop
+      - POSTGRES_USER=${POSTGRES_USER:-flexshop}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      - POSTGRES_DB=${POSTGRES_DB:-flexshop}
     ports:
       - "5432:5432"
     volumes:
@@ -74,7 +56,7 @@ services:
       - flexshop-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flexshop"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flexshop}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -102,19 +84,42 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=${VITE_API_URL:-http://localhost:8000}
+        - VITE_WS_URL=${VITE_WS_URL:-ws://localhost:8000}
     container_name: flexshop-frontend
     ports:
       - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=http://localhost:8000
-      - REACT_APP_WS_URL=ws://localhost:8000
     depends_on:
       - backend
     networks:
       - flexshop-network
     restart: unless-stopped
 
-  # Prometheus Metrics
+  # Celery Worker for background tasks (optional)
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: flexshop-celery
+    command: celery -A app.infrastructure.celery worker --loglevel=info
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-flexshop}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}@postgres:5432/${POSTGRES_DB:-flexshop}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+    depends_on:
+      - backend
+      - redis
+    volumes:
+      - ./configs:/app/configs:ro
+    networks:
+      - flexshop-network
+    restart: unless-stopped
+    profiles:
+      - celery
+
+  # Prometheus Metrics (optional)
   prometheus:
     image: prom/prometheus:latest
     container_name: flexshop-prometheus
@@ -129,14 +134,14 @@ services:
     profiles:
       - monitoring
 
-  # Grafana Dashboards
+  # Grafana Dashboards (optional)
   grafana:
     image: grafana/grafana:latest
     container_name: flexshop-grafana
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro

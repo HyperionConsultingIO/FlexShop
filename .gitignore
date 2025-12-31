@@ -57,7 +57,7 @@ frontend/build/
 .env
 .env.local
 .env.*.local
-*.env
+!.env.example
 
 # OS files
 .DS_Store
