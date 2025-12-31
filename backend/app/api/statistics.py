@@ -113,9 +113,9 @@ async def get_machine_statistics(simulation_id: str):
                 "total_processing_time": machine.statistics.total_processing_time,
                 "total_idle_time": machine.statistics.total_idle_time,
                 "total_down_time": machine.statistics.total_down_time,
-                "tasks_completed": machine.statistics.tasks_completed,
+                "completed_tasks": machine.statistics.completed_tasks,
                 "avg_queue_time": avg_queue_time,
-                "breakdowns": machine.statistics.breakdowns
+                "breakdown_count": machine.statistics.breakdown_count
             },
             "strategy_weights": machine.strategy_weights
         })

@@ -228,6 +228,11 @@ class Workshop:
         """Mark a product as completed."""
         product.complete(self.current_time)
         self.completed_products.append(product)
+
+        # Remove from active products
+        if product.id in self.products:
+            del self.products[product.id]
+
         self.statistics.total_products_completed += 1
         self.statistics.total_products_in_system -= 1
 

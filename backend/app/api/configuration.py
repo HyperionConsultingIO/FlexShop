@@ -28,7 +28,7 @@ class MachineConfig(BaseModel):
 class TaskConfig(BaseModel):
     """Task configuration within a job."""
     operation_index: int
-    operation_type: int
+    operation_type: Optional[int] = None  # Defaults to operation_index if not provided
     compatible_machines: list[int]
     processing_times: dict[int, float]
 
@@ -159,11 +159,13 @@ async def configure_jobs(simulation_id: str, jobs: list[JobConfig]):
     for job_config in jobs:
         tasks = []
         for task_config in job_config.tasks:
+            # Default operation_type to operation_index if not provided
+            op_type = task_config.operation_type if task_config.operation_type is not None else task_config.operation_index
             task = Task(
                 id=0,  # Will be assigned later
                 job_id=job_config.id,
                 operation_index=task_config.operation_index,
-                operation_type=task_config.operation_type,
+                operation_type=op_type,
                 compatible_machines=task_config.compatible_machines,
                 processing_times=task_config.processing_times
             )

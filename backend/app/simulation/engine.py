@@ -421,6 +421,12 @@ class SimulationEngine:
 
             # Check if product complete
             if product.is_complete:
+                # Record completion in statistics
+                self.statistics.record_product_completion(
+                    product,
+                    self.clock.current_time
+                )
+
                 # Archive chromosome for future inheritance
                 fitness = self._calculate_product_fitness(product)
                 self.inheritance_manager.archive_chromosome(
