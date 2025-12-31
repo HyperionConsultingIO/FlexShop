@@ -1,0 +1,64 @@
+# FlexShop Development Configuration
+# Extended configuration for development and testing
+
+extends: demo.yaml
+
+simulation:
+  mode: fast
+  max_simulation_time: 7200  # 2 hours
+
+workshop:
+  machines:
+    - id: M1
+      name: "CNC Mill Alpha"
+      capabilities: [1, 2, 3]
+    - id: M2
+      name: "CNC Mill Beta"
+      capabilities: [1, 2]
+    - id: M3
+      name: "Lathe Primary"
+      capabilities: [2, 3, 4]
+    - id: M4
+      name: "Drill Press"
+      capabilities: [3, 4, 5]
+    - id: M5
+      name: "Assembly Station"
+      capabilities: [4, 5]
+
+learning:
+  enabled: true
+
+  reinforcement:
+    forgetting_factor: 0.85
+    performance_threshold: 0.65
+    reinforcement_signal: 0.15
+
+  genetic:
+    enabled: true
+    mutation_rate: 0.08
+    crossover_rate: 0.85
+    population_size: 100
+    elitism_count: 10
+
+  deep_rl:
+    enabled: false
+
+products:
+  entry_mode: random
+  mean_interval: 25.0
+  initial_batch: 10
+
+database:
+  url: "sqlite:///./flexshop_dev.db"
+  echo: true
+
+redis:
+  url: "redis://localhost:6379/0"
+
+logging:
+  level: DEBUG
+
+metrics:
+  collection_interval: 5.0
+  save_events: true
+  save_learning_history: true

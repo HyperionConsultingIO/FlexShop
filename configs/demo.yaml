@@ -1,0 +1,142 @@
+# FlexShop Demo Configuration
+# One-command demo with learning enabled
+
+simulation:
+  name: "FlexShop Demo"
+  mode: real_time
+  realtime_speed: 5.0  # 5x real-time for demonstration
+  max_simulation_time: 3600  # 1 hour simulation
+
+workshop:
+  machines:
+    - id: M1
+      name: "CNC Mill Alpha"
+      capabilities: [1, 2, 3]
+    - id: M2
+      name: "CNC Mill Beta"
+      capabilities: [1, 2]
+    - id: M3
+      name: "Lathe Primary"
+      capabilities: [2, 3, 4]
+    - id: M4
+      name: "Drill Press"
+      capabilities: [3, 4, 5]
+    - id: M5
+      name: "Assembly Station"
+      capabilities: [4, 5]
+
+jobs:
+  - id: J1
+    name: "Simple Assembly"
+    description: "Basic 3-operation assembly job"
+    tightness_factor: 1.5
+    tasks:
+      - operation_type: 1
+        compatible_machines: [M1, M2]
+        processing_times:
+          M1: 10.0
+          M2: 12.0
+      - operation_type: 2
+        compatible_machines: [M1, M2, M3]
+        processing_times:
+          M1: 8.0
+          M2: 9.0
+          M3: 7.0
+      - operation_type: 3
+        compatible_machines: [M3, M4]
+        processing_times:
+          M3: 15.0
+          M4: 12.0
+
+  - id: J2
+    name: "Complex Manufacturing"
+    description: "5-operation manufacturing job"
+    tightness_factor: 2.0
+    tasks:
+      - operation_type: 1
+        compatible_machines: [M1]
+        processing_times:
+          M1: 20.0
+      - operation_type: 2
+        compatible_machines: [M2, M3]
+        processing_times:
+          M2: 15.0
+          M3: 18.0
+      - operation_type: 3
+        compatible_machines: [M3, M4]
+        processing_times:
+          M3: 12.0
+          M4: 10.0
+      - operation_type: 4
+        compatible_machines: [M4, M5]
+        processing_times:
+          M4: 8.0
+          M5: 6.0
+      - operation_type: 5
+        compatible_machines: [M5]
+        processing_times:
+          M5: 5.0
+
+  - id: J3
+    name: "Quick Process"
+    description: "Fast 2-operation job"
+    tightness_factor: 1.2
+    tasks:
+      - operation_type: 4
+        compatible_machines: [M4, M5]
+        processing_times:
+          M4: 5.0
+          M5: 4.0
+      - operation_type: 5
+        compatible_machines: [M5]
+        processing_times:
+          M5: 3.0
+
+learning:
+  enabled: true
+  algorithm: hybrid  # reinforcement + genetic
+
+  reinforcement:
+    forgetting_factor: 0.9      # lambda - how quickly old decisions decay
+    performance_threshold: 0.7   # theta - when to reinforce vs penalize
+    reinforcement_signal: 0.1    # sigma - strength of updates
+
+  genetic:
+    enabled: true
+    mutation_rate: 0.05          # mu - probability of gene mutation
+    crossover_rate: 0.8
+    population_size: 50
+    elitism_count: 5
+    selection_method: tournament
+    tournament_size: 3
+
+  deep_rl:
+    enabled: false  # Disabled for demo
+    algorithm: PPO
+    learning_rate: 0.0003
+
+strategies:
+  product:
+    enabled: [SPT, MCT, SQS, SWT, FIFO, RND]
+    initial_weights: uniform
+  machine:
+    enabled: [FIFO, SPT, EDD, SLACK, LW, RND]
+    initial_weights: uniform
+
+products:
+  entry_mode: constant
+  interval: 30.0  # New product every 30 time units
+  job_distribution:
+    J1: 0.5
+    J2: 0.3
+    J3: 0.2
+  initial_batch: 5  # Start with 5 products
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+metrics:
+  collection_interval: 10.0
+  export_format: json
+  save_events: true

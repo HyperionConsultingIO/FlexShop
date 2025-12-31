@@ -1,0 +1,68 @@
+# FlexShop Production Configuration
+# Optimized settings for production deployment
+
+extends: demo.yaml
+
+simulation:
+  mode: fast
+  max_simulation_time: null  # No limit
+
+learning:
+  enabled: true
+
+  reinforcement:
+    forgetting_factor: 0.92
+    performance_threshold: 0.75
+    reinforcement_signal: 0.08
+
+  genetic:
+    enabled: true
+    mutation_rate: 0.03
+    crossover_rate: 0.8
+    population_size: 200
+    elitism_count: 20
+
+  deep_rl:
+    enabled: true
+    algorithm: PPO
+    learning_rate: 0.0001
+    checkpoint_interval: 1000
+    model_path: "./models/deep_rl"
+
+database:
+  url: ${DATABASE_URL}
+  pool_size: 20
+  max_overflow: 10
+
+redis:
+  url: ${REDIS_URL}
+  max_connections: 50
+
+celery:
+  broker_url: ${CELERY_BROKER_URL}
+  result_backend: ${CELERY_RESULT_BACKEND}
+  workers: 4
+  concurrency: 8
+
+logging:
+  level: WARNING
+  format: json
+
+metrics:
+  collection_interval: 30.0
+  export_format: prometheus
+  prometheus_port: 9090
+
+monitoring:
+  prometheus:
+    enabled: true
+    port: 9090
+  grafana:
+    enabled: true
+
+security:
+  cors_origins:
+    - "https://your-domain.com"
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 100

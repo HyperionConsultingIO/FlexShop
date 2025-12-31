@@ -1,0 +1,35 @@
+# FlexShop Demo Docker Compose
+# Minimal setup for quick demonstration
+
+version: "3.9"
+
+services:
+  # All-in-one demo service
+  demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: flexshop-demo
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./flexshop_demo.db
+      - ENVIRONMENT=demo
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./configs:/app/configs:ro
+    command: >
+      sh -c "
+        echo '================================================' &&
+        echo '  FlexShop - Intelligent Job Shop Scheduler' &&
+        echo '  Demo Mode - Learning Enabled' &&
+        echo '================================================' &&
+        echo '' &&
+        flexshop demo
+      "
+    networks:
+      - demo-network
+
+networks:
+  demo-network:
+    driver: bridge
