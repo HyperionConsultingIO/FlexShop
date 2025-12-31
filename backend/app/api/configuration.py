@@ -27,10 +27,10 @@ class MachineConfig(BaseModel):
 
 class TaskConfig(BaseModel):
     """Task configuration within a job."""
-    operation_index: int
+    operation_index: Optional[int] = None  # Will be auto-assigned if not provided
     operation_type: Optional[int] = None  # Defaults to operation_index if not provided
-    compatible_machines: list[int]
-    processing_times: dict[int, float]
+    compatible_machines: Optional[list[int]] = None  # Will be derived from processing_times if not provided
+    processing_times: dict[str, float]  # Keys can be machine names or IDs as strings
 
 
 class JobConfig(BaseModel):
@@ -155,19 +155,51 @@ async def configure_jobs(simulation_id: str, jobs: list[JobConfig]):
     # Clear existing job types
     engine.workshop.job_types.clear()
 
+    # Build machine name to ID mapping
+    machine_name_to_id = {}
+    for machine in engine.workshop.machines.values():
+        machine_name_to_id[machine.name] = machine.id
+        machine_name_to_id[str(machine.id)] = machine.id  # Also support ID as string
+
     # Add new job types
     for job_config in jobs:
         tasks = []
-        for task_config in job_config.tasks:
+        for idx, task_config in enumerate(job_config.tasks):
+            # Auto-assign operation_index if not provided
+            op_index = task_config.operation_index if task_config.operation_index is not None else idx
+
             # Default operation_type to operation_index if not provided
-            op_type = task_config.operation_type if task_config.operation_type is not None else task_config.operation_index
+            op_type = task_config.operation_type if task_config.operation_type is not None else op_index
+
+            # Convert processing_times keys from names to IDs
+            processing_times = {}
+            compatible_machines = []
+            for key, time in task_config.processing_times.items():
+                machine_id = machine_name_to_id.get(key)
+                if machine_id is None:
+                    # Try parsing as integer
+                    try:
+                        machine_id = int(key)
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Unknown machine: {key}. Configure machines first."
+                        )
+                processing_times[machine_id] = time
+                if machine_id not in compatible_machines:
+                    compatible_machines.append(machine_id)
+
+            # Use provided compatible_machines if available, otherwise derive from processing_times
+            if task_config.compatible_machines:
+                compatible_machines = task_config.compatible_machines
+
             task = Task(
                 id=0,  # Will be assigned later
                 job_id=job_config.id,
-                operation_index=task_config.operation_index,
+                operation_index=op_index,
                 operation_type=op_type,
-                compatible_machines=task_config.compatible_machines,
-                processing_times=task_config.processing_times
+                compatible_machines=compatible_machines,
+                processing_times=processing_times
             )
             tasks.append(task)
 

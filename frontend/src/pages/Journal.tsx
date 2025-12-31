@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   CheckCircle,
   PlayCircle,
-  PauseCircle,
   RefreshCw,
 } from 'lucide-react';
 import { statisticsApi } from '../services/api';
@@ -34,7 +33,7 @@ export default function Journal() {
     statisticsApi
       .getEvents(simulationId, limit, offset)
       .then((data) => {
-        setEvents(data.events as EventLog[]);
+        setEvents(data.events as unknown as EventLog[]);
         setTotal(data.total_events);
       })
       .catch(console.error)
@@ -257,9 +256,9 @@ function EventRow({
 
         {/* Summary */}
         <span className="text-gray-400 text-sm">
-          {event.data.product_id && `Product ${event.data.product_id}`}
-          {event.data.machine_id && ` | Machine ${event.data.machine_id}`}
-          {event.data.task_id && ` | Task ${event.data.task_id}`}
+          {'product_id' in event.data && `Product ${event.data.product_id}`}
+          {'machine_id' in event.data && ` | Machine ${event.data.machine_id}`}
+          {'task_id' in event.data && ` | Task ${event.data.task_id}`}
         </span>
       </div>
 

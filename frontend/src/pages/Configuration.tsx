@@ -9,7 +9,7 @@ import {
   Trash2,
   Settings,
 } from 'lucide-react';
-import { simulationApi, configurationApi } from '../services/api';
+import { simulationApi } from '../services/api';
 import { useSimulationStore } from '../store/simulationStore';
 import type { SimulationMode, ProductEntryMode, JobConfig } from '../types';
 
@@ -17,10 +17,6 @@ export default function Configuration() {
   const navigate = useNavigate();
   const {
     setSimulation,
-    setMachines,
-    setJobs,
-    setLearningConfig,
-    learningConfig,
     productStrategies,
     machineStrategies,
   } = useSimulationStore();
@@ -29,7 +25,6 @@ export default function Configuration() {
   const [name, setName] = useState('My Simulation');
   const [mode, setMode] = useState<SimulationMode>('fast');
   const [numMachines, setNumMachines] = useState(5);
-  const [machineNames, setMachineNames] = useState<string[]>([]);
 
   // Learning config
   const [learningEnabled, setLearningEnabled] = useState(true);
@@ -68,7 +63,6 @@ export default function Configuration() {
         name,
         mode,
         num_machines: numMachines,
-        machine_names: machineNames.length > 0 ? machineNames : undefined,
         jobs,
         learning: {
           enabled: learningEnabled,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   Server,
@@ -6,8 +7,10 @@ import {
   Clock,
   TrendingUp,
   AlertCircle,
+  Play,
+  Loader2,
 } from 'lucide-react';
-import { generalApi, simulationApi } from '../services/api';
+import { generalApi, simulationApi, configurationApi } from '../services/api';
 import { useSimulationStore } from '../store/simulationStore';
 
 interface ApiInfo {
@@ -23,14 +26,16 @@ interface SimulationSummary {
   name: string;
   state: string;
   current_time: number;
-  products_completed: number;
+  products_completed?: number;
 }
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [apiInfo, setApiInfo] = useState<ApiInfo | null>(null);
   const [simulations, setSimulations] = useState<SimulationSummary[]>([]);
   const [health, setHealth] = useState<{ status: string; active_simulations: number } | null>(null);
-  const { statistics } = useSimulationStore();
+  const [isStartingDemo, setIsStartingDemo] = useState(false);
+  const { statistics, setSimulation } = useSimulationStore();
 
   useEffect(() => {
     // Fetch API info
@@ -38,6 +43,75 @@ export default function Dashboard() {
     generalApi.healthCheck().then(setHealth).catch(console.error);
     simulationApi.list().then((data) => setSimulations(data.simulations)).catch(console.error);
   }, []);
+
+  const startQuickDemo = async () => {
+    setIsStartingDemo(true);
+    try {
+      // 1. Create simulation
+      const sim = await simulationApi.create({
+        name: 'Quick Demo',
+        mode: 'fast',
+        learning_enabled: true,
+      });
+
+      // 2. Configure machines
+      await configurationApi.configureMachines(sim.id, [
+        { name: 'CNC Mill Alpha', capabilities: [1, 2] },
+        { name: 'CNC Mill Beta', capabilities: [1, 2] },
+        { name: 'Lathe Primary', capabilities: [2, 3] },
+        { name: 'Drill Press', capabilities: [3, 4] },
+        { name: 'Assembly Station', capabilities: [4, 5] },
+      ]);
+
+      // 3. Configure jobs
+      await configurationApi.configureJobs(sim.id, [
+        {
+          id: 1,
+          name: 'Simple Part',
+          tasks: [
+            { operation_type: 1, processing_times: { 'CNC Mill Alpha': 5, 'CNC Mill Beta': 6 } },
+            { operation_type: 3, processing_times: { 'Drill Press': 3 } },
+          ],
+        },
+        {
+          id: 2,
+          name: 'Complex Part',
+          tasks: [
+            { operation_type: 1, processing_times: { 'CNC Mill Alpha': 8, 'CNC Mill Beta': 9 } },
+            { operation_type: 2, processing_times: { 'Lathe Primary': 6 } },
+            { operation_type: 4, processing_times: { 'Assembly Station': 4 } },
+          ],
+        },
+        {
+          id: 3,
+          name: 'Assembly',
+          tasks: [
+            { operation_type: 2, processing_times: { 'CNC Mill Alpha': 4, 'Lathe Primary': 5 } },
+            { operation_type: 5, processing_times: { 'Assembly Station': 8 } },
+          ],
+        },
+      ]);
+
+      // 4. Schedule products
+      await simulationApi.scheduleProducts(sim.id, {
+        job_ids: [1, 2, 3, 1, 2, 3, 1, 2],
+        entry_mode: 'constant',
+        interval: 15,
+      });
+
+      // 5. Start simulation
+      await simulationApi.start(sim.id, 500);
+
+      // 6. Set as active simulation and navigate
+      setSimulation(sim.id, sim.name);
+      navigate('/simulation');
+    } catch (error) {
+      console.error('Failed to start demo:', error);
+      alert('Failed to start demo. Check if the backend is running.');
+    } finally {
+      setIsStartingDemo(false);
+    }
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -47,12 +121,31 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold text-white">Dashboard</h1>
           <p className="text-gray-400">Overview of your scheduling system</p>
         </div>
-        {health && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/20 rounded-lg">
-            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-            <span className="text-green-400 text-sm">System Healthy</span>
-          </div>
-        )}
+        <div className="flex items-center gap-4">
+          <button
+            onClick={startQuickDemo}
+            disabled={isStartingDemo}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors"
+          >
+            {isStartingDemo ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Starting Demo...
+              </>
+            ) : (
+              <>
+                <Play className="w-5 h-5" />
+                Quick Demo
+              </>
+            )}
+          </button>
+          {health && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/20 rounded-lg">
+              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <span className="text-green-400 text-sm">System Healthy</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Quick Stats */}

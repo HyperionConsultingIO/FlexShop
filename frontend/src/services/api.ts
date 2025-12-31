@@ -140,7 +140,7 @@ export const configurationApi = {
     return handleResponse(response);
   },
 
-  async configureJobs(simulationId: string, jobs: Job[]): Promise<{ status: string; jobs_count: number }> {
+  async configureJobs(simulationId: string, jobs: Array<{ id: number; name: string; tasks: Array<{ operation_type: number; processing_times: Record<string, number> }> }>): Promise<{ status: string; jobs_count: number }> {
     const response = await fetch(`${API_BASE}/configuration/${simulationId}/jobs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -233,6 +233,35 @@ export const statisticsApi = {
 
   async export(simulationId: string): Promise<Record<string, unknown>> {
     const response = await fetch(`${API_BASE}/statistics/${simulationId}/export`);
+    return handleResponse(response);
+  },
+
+  async getInsights(simulationId: string): Promise<{
+    simulation_id: string;
+    insights: Array<{
+      category: string;
+      title: string;
+      description: string;
+      level: 'info' | 'warning' | 'critical' | 'success';
+      metric_value?: number;
+    }>
+  }> {
+    const response = await fetch(`${API_BASE}/statistics/${simulationId}/insights`);
+    return handleResponse(response);
+  },
+
+  async getRecommendations(simulationId: string): Promise<{
+    simulation_id: string;
+    recommendations: Array<{
+      title: string;
+      description: string;
+      action: string;
+      priority: 'high' | 'medium' | 'low';
+      category: string;
+      expected_impact: string;
+    }>
+  }> {
+    const response = await fetch(`${API_BASE}/statistics/${simulationId}/recommendations`);
     return handleResponse(response);
   },
 };

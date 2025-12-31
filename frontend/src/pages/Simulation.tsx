@@ -26,16 +26,12 @@ export default function Simulation() {
     statistics,
     isConnected,
     setState,
-    setCurrentTime,
-    setMachines,
-    setProducts,
-    setStatistics,
     setIsConnected,
     updateFromSnapshot,
   } = useSimulationStore();
 
   // WebSocket connection
-  const { sendCommand } = useWebSocket({
+  useWebSocket({
     simulationId: simulationId || '',
     onStateUpdate: useCallback((snapshot: SimulationSnapshot) => {
       updateFromSnapshot(snapshot);

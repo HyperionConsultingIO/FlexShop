@@ -167,10 +167,11 @@ export interface SimulationEvent {
 export interface CreateSimulationRequest {
   name: string;
   mode: SimulationMode;
-  num_machines: number;
+  num_machines?: number;
   machine_names?: string[];
   jobs?: JobConfig[];
   learning?: LearningConfig;
+  learning_enabled?: boolean;
   speed_factor?: number;
   snapshot_interval?: number;
 }
@@ -182,10 +183,10 @@ export interface JobConfig {
 }
 
 export interface TaskConfig {
-  operation_index: number;
+  operation_index?: number;
   operation_type: number;
-  compatible_machines: number[];
-  processing_times: Record<number, number>;
+  compatible_machines?: number[];
+  processing_times: Record<string, number> | Record<number, number>;
 }
 
 export interface ScheduleProductsRequest {

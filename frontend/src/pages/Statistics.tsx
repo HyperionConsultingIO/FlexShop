@@ -5,6 +5,11 @@ import {
   Clock,
   Percent,
   AlertTriangle,
+  Lightbulb,
+  CheckCircle,
+  Info,
+  AlertCircle,
+  ArrowRight,
 } from 'lucide-react';
 import {
   LineChart,
@@ -24,6 +29,23 @@ import {
 import { statisticsApi } from '../services/api';
 import { useSimulationStore } from '../store/simulationStore';
 
+type Insight = {
+  category: string;
+  title: string;
+  description: string;
+  level: 'info' | 'warning' | 'critical' | 'success';
+  metric_value?: number;
+};
+
+type Recommendation = {
+  title: string;
+  description: string;
+  action: string;
+  priority: 'high' | 'medium' | 'low';
+  category: string;
+  expected_impact: string;
+};
+
 export default function Statistics() {
   const { simulationId, statistics } = useSimulationStore();
   const [learningData, setLearningData] = useState<{
@@ -35,13 +57,19 @@ export default function Statistics() {
     product_strategies: Record<string, { usage_count: number; avg_performance: number }>;
     machine_strategies: Record<string, { usage_count: number; avg_performance: number }>;
   } | null>(null);
+  const [insights, setInsights] = useState<Insight[]>([]);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
 
   useEffect(() => {
     if (!simulationId) return;
 
     statisticsApi.getLearningCurve(simulationId).then(setLearningData).catch(console.error);
-    statisticsApi.getStrategyComparison(simulationId).then(setStrategyComparison).catch(console.error);
-  }, [simulationId]);
+    statisticsApi.getStrategyComparison(simulationId).then((data) => {
+      setStrategyComparison(data as typeof strategyComparison);
+    }).catch(console.error);
+    statisticsApi.getInsights(simulationId).then(data => setInsights(data.insights)).catch(console.error);
+    statisticsApi.getRecommendations(simulationId).then(data => setRecommendations(data.recommendations)).catch(console.error);
+  }, [simulationId, statistics]);
 
   if (!simulationId) {
     return (
@@ -135,6 +163,43 @@ export default function Statistics() {
           />
         </div>
       )}
+
+      {/* Insights and Recommendations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Insights */}
+        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
+          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <Lightbulb className="w-5 h-5 text-yellow-500" />
+            Simulation Insights
+          </h2>
+          {insights.length === 0 ? (
+            <p className="text-gray-400 text-sm">Run simulation longer to get insights.</p>
+          ) : (
+            <div className="space-y-3 max-h-80 overflow-y-auto">
+              {insights.map((insight, idx) => (
+                <InsightCard key={idx} insight={insight} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recommendations */}
+        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
+          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <ArrowRight className="w-5 h-5 text-green-500" />
+            Recommendations
+          </h2>
+          {recommendations.length === 0 ? (
+            <p className="text-gray-400 text-sm">No recommendations yet.</p>
+          ) : (
+            <div className="space-y-3 max-h-80 overflow-y-auto">
+              {recommendations.map((rec, idx) => (
+                <RecommendationCard key={idx} recommendation={rec} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Learning Curves */}
       <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
@@ -390,5 +455,66 @@ function TableRow({
       <td className="py-3 px-4 text-blue-400 font-mono">{value}</td>
       <td className="py-3 px-4 text-gray-400 text-sm">{description}</td>
     </tr>
+  );
+}
+
+function InsightCard({ insight }: { insight: Insight }) {
+  const levelConfig = {
+    critical: { icon: AlertCircle, bg: 'bg-red-500/20', text: 'text-red-400', border: 'border-red-500/30' },
+    warning: { icon: AlertTriangle, bg: 'bg-yellow-500/20', text: 'text-yellow-400', border: 'border-yellow-500/30' },
+    success: { icon: CheckCircle, bg: 'bg-green-500/20', text: 'text-green-400', border: 'border-green-500/30' },
+    info: { icon: Info, bg: 'bg-blue-500/20', text: 'text-blue-400', border: 'border-blue-500/30' },
+  };
+
+  const config = levelConfig[insight.level];
+  const Icon = config.icon;
+
+  return (
+    <div className={`p-3 rounded-lg border ${config.bg} ${config.border}`}>
+      <div className="flex items-start gap-2">
+        <Icon className={`w-5 h-5 ${config.text} flex-shrink-0 mt-0.5`} />
+        <div>
+          <h4 className={`font-medium ${config.text}`}>{insight.title}</h4>
+          <p className="text-gray-300 text-sm mt-1">{insight.description}</p>
+          {insight.metric_value !== undefined && (
+            <span className="text-xs text-gray-500 mt-1 inline-block">
+              Value: {(insight.metric_value * 100).toFixed(1)}%
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecommendationCard({ recommendation }: { recommendation: Recommendation }) {
+  const priorityConfig = {
+    high: { bg: 'bg-red-500/10', border: 'border-red-500/30', badge: 'bg-red-500 text-white' },
+    medium: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/30', badge: 'bg-yellow-500 text-black' },
+    low: { bg: 'bg-gray-500/10', border: 'border-gray-500/30', badge: 'bg-gray-500 text-white' },
+  };
+
+  const config = priorityConfig[recommendation.priority];
+
+  return (
+    <div className={`p-3 rounded-lg border ${config.bg} ${config.border}`}>
+      <div className="flex items-start justify-between gap-2">
+        <h4 className="font-medium text-white">{recommendation.title}</h4>
+        <span className={`text-xs px-2 py-0.5 rounded ${config.badge} uppercase`}>
+          {recommendation.priority}
+        </span>
+      </div>
+      <p className="text-gray-400 text-sm mt-1">{recommendation.description}</p>
+      <div className="mt-2 pt-2 border-t border-gray-700">
+        <p className="text-sm">
+          <span className="text-cyan-400">Action:</span>{' '}
+          <span className="text-gray-300">{recommendation.action}</span>
+        </p>
+        <p className="text-sm mt-1">
+          <span className="text-green-400">Impact:</span>{' '}
+          <span className="text-gray-300">{recommendation.expected_impact}</span>
+        </p>
+      </div>
+    </div>
   );
 }
