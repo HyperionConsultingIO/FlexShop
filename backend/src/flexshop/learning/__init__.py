@@ -15,6 +15,7 @@ from .reinforcement import (
 from .genetic import (
     GeneticOperators,
     Population,
+    Individual,
     SelectionMethod
 )
 
@@ -24,5 +25,6 @@ __all__ = [
     "LearningConfig",
     "GeneticOperators",
     "Population",
+    "Individual",
     "SelectionMethod"
 ]

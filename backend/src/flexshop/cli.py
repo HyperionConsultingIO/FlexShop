@@ -24,6 +24,7 @@ from .simulation.event_queue import EventQueue
 from .domain.entities import Workshop, Machine, JobType, TaskTemplate
 from .learning.reinforcement import WeightUpdater, LearningConfig
 from .strategies import PRODUCT_STRATEGIES, MACHINE_STRATEGIES
+from .analysis import SimulationInsights, RecommendationEngine, InsightLevel
 
 app = typer.Typer(
     name="flexshop",
@@ -69,10 +70,8 @@ def create_workshop_from_config(config: FlexShopConfig) -> Workshop:
             task_template = TaskTemplate(
                 operation_type=t_cfg.get("operation_type", i + 1),
                 operation_index=i,
-                compatible_machine_ids=t_cfg.get("compatible_machines", []),
-                processing_times={
-                    m_id: time for m_id, time in t_cfg.get("processing_times", {}).items()
-                }
+                compatible_machine_names=t_cfg.get("compatible_machines", []),
+                processing_times_by_name=t_cfg.get("processing_times", {})
             )
             tasks.append(task_template)
 
@@ -93,10 +92,11 @@ def create_engine_from_config(config: FlexShopConfig, workshop: Workshop) -> Sim
     mode_str = config.simulation.get("mode", "fast")
     mode = SimulationMode(mode_str)
 
-    realtime_speed = config.simulation.get("realtime_speed", 1.0)
+    speed_factor = config.simulation.get("realtime_speed", 1.0)
     max_time = config.simulation.get("max_simulation_time")
+    is_real_time = (mode == SimulationMode.REAL_TIME)
 
-    clock = SimulationClock(realtime_speed=realtime_speed)
+    clock = SimulationClock(speed_factor=speed_factor, is_real_time=is_real_time)
     event_queue = EventQueue()
 
     # Learning config
@@ -177,6 +177,76 @@ def display_statistics(engine: SimulationEngine) -> Table:
     return table
 
 
+def display_insights(engine: SimulationEngine) -> None:
+    """Display simulation insights."""
+    insights_analyzer = SimulationInsights(engine=engine)
+    insights = insights_analyzer.analyze()
+
+    if not insights:
+        return
+
+    # Group by level
+    critical = [i for i in insights if i.level == InsightLevel.CRITICAL]
+    warnings = [i for i in insights if i.level == InsightLevel.WARNING]
+    successes = [i for i in insights if i.level == InsightLevel.SUCCESS]
+    info = [i for i in insights if i.level == InsightLevel.INFO]
+
+    console.print("\n[bold]Simulation Insights[/bold]")
+    console.print("-" * 40)
+
+    # Critical issues first
+    for insight in critical:
+        console.print(f"[red][!!] {insight.title}[/red]")
+        console.print(f"    {insight.description}")
+
+    # Warnings
+    for insight in warnings:
+        console.print(f"[yellow][!] {insight.title}[/yellow]")
+        console.print(f"    {insight.description}")
+
+    # Successes
+    for insight in successes:
+        console.print(f"[green][OK] {insight.title}[/green]")
+        console.print(f"    {insight.description}")
+
+    # Info (less prominent)
+    for insight in info:
+        console.print(f"[dim][i] {insight.title}[/dim]")
+        console.print(f"[dim]    {insight.description}[/dim]")
+
+
+def display_recommendations(engine: SimulationEngine) -> None:
+    """Display actionable recommendations."""
+    rec_engine = RecommendationEngine(engine=engine)
+    recommendations = rec_engine.get_top_recommendations(n=5)
+
+    if not recommendations:
+        return
+
+    console.print("\n[bold]Recommendations[/bold]")
+    console.print("-" * 40)
+
+    for i, rec in enumerate(recommendations, 1):
+        # Priority indicator
+        if rec.priority.value == "high":
+            priority_str = "[red][HIGH][/red]"
+        elif rec.priority.value == "medium":
+            priority_str = "[yellow][MED][/yellow]"
+        else:
+            priority_str = "[dim][LOW][/dim]"
+
+        console.print(f"\n{i}. {priority_str} [bold]{rec.title}[/bold]")
+        console.print(f"   Category: {rec.category.value.title()}")
+        console.print(f"   {rec.description}")
+        console.print(f"   [cyan]Action:[/cyan] {rec.action}")
+        console.print(f"   [green]Expected Impact:[/green] {rec.expected_impact}")
+
+        if rec.implementation_notes:
+            console.print(f"   [dim]Notes: {rec.implementation_notes[:100]}...[/dim]"
+                         if len(rec.implementation_notes) > 100
+                         else f"   [dim]Notes: {rec.implementation_notes}[/dim]")
+
+
 @app.command()
 def run(
     config_path: Optional[Path] = typer.Option(
@@ -224,11 +294,11 @@ def run(
             console.print(f"[red]Config file not found: {config_file}[/red]")
             raise typer.Exit(1)
 
-    console.print(f"[green]✓[/green] Loaded configuration: {mode}")
+    console.print(f"[green]OK[/green] Loaded configuration: {mode}")
 
     # Create workshop
     workshop = create_workshop_from_config(config)
-    console.print(f"[green]✓[/green] Created workshop with {len(workshop.machines)} machines, {len(workshop.job_types)} job types")
+    console.print(f"[green]OK[/green] Created workshop with {len(workshop.machines)} machines, {len(workshop.job_types)} job types")
 
     # Create engine
     engine = create_engine_from_config(config, workshop)
@@ -237,11 +307,11 @@ def run(
     if seed:
         engine.set_seed(seed)
 
-    console.print(f"[green]✓[/green] Initialized simulation engine (mode={engine.mode.value})")
+    console.print(f"[green]OK[/green] Initialized simulation engine (mode={engine.mode.value})")
 
     # Schedule initial products
     scheduled = schedule_initial_products(engine, config)
-    console.print(f"[green]✓[/green] Scheduled {scheduled} initial products")
+    console.print(f"[green]OK[/green] Scheduled {scheduled} initial products")
 
     # Run simulation
     console.print("\n[bold]Starting simulation...[/bold]\n")
@@ -276,11 +346,16 @@ def run(
         console.print(f"[cyan]Reinforcements:[/cyan] {learning_stats.get('reinforcements', 0)}")
         console.print(f"[cyan]Penalizations:[/cyan] {learning_stats.get('penalizations', 0)}")
 
+    # Display insights and recommendations
+    display_insights(engine)
+    display_recommendations(engine)
+
 
 @app.command()
 def demo():
     """Run a quick demo simulation."""
-    run(mode="demo", max_time=300.0)
+    # Pass all parameters explicitly since Typer Options aren't resolved when calling directly
+    run(config_path=None, mode="demo", max_time=300.0, seed=None, verbose=False)
 
 
 @app.command()
@@ -289,12 +364,12 @@ def info():
     console.print(Panel.fit(
         "[bold blue]FlexShop v2.0[/bold blue]\n\n"
         "[cyan]Features:[/cyan]\n"
-        "  • Heterarchical multi-agent architecture\n"
-        "  • 9 product scheduling strategies\n"
-        "  • 9 machine scheduling strategies\n"
-        "  • Reinforcement learning with forgetting\n"
-        "  • Genetic algorithm optimization\n"
-        "  • Real-time and fast simulation modes\n\n"
+        "  - Heterarchical multi-agent architecture\n"
+        "  - 9 product scheduling strategies\n"
+        "  - 9 machine scheduling strategies\n"
+        "  - Reinforcement learning with forgetting\n"
+        "  - Genetic algorithm optimization\n"
+        "  - Real-time and fast simulation modes\n\n"
         "[cyan]Product Strategies:[/cyan]\n"
         f"  {', '.join(PRODUCT_STRATEGIES.keys())}\n\n"
         "[cyan]Machine Strategies:[/cyan]\n"

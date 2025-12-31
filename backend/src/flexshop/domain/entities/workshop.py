@@ -165,8 +165,13 @@ class Workshop:
         Returns:
             Created Product
         """
-        # Build machine name to ID mapping
-        machine_mapping = {m.name: m.id for m in self.machines}
+        # Build machine name to ID mapping (include external_id if available)
+        machine_mapping = {}
+        for m in self.machines:
+            machine_mapping[m.name] = m.id
+            # Also map by external_id if it exists (used by config files)
+            if hasattr(m, 'external_id') and m.external_id:
+                machine_mapping[m.external_id] = m.id
 
         # Create tasks from templates
         tasks = job_type.create_tasks(machine_mapping)
