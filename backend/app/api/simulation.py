@@ -56,7 +56,6 @@ class CreateSimulationRequest(BaseModel):
     jobs: Optional[list[dict]] = None
     learning: Optional[LearningConfigRequest] = None
     speed_factor: float = Field(default=1.0, ge=0.1, le=100.0)
-    snapshot_interval: float = Field(default=10.0, ge=1.0)
 
 
 class ScheduleProductsRequest(BaseModel):
@@ -126,8 +125,7 @@ async def create_simulation_endpoint(request: CreateSimulationRequest):
     config = SimulationConfig(
         mode=mode_map[request.mode],
         learning=learning_config,
-        speed_factor=request.speed_factor,
-        snapshot_interval=request.snapshot_interval
+        realtime_speed=request.speed_factor
     )
 
     # Create simulation engine
