@@ -80,12 +80,22 @@ async def websocket_endpoint(websocket: WebSocket, simulation_id: str):
     - {"command": "step"}
     - {"command": "get_state"}
     """
+    # Must accept connection first before we can close with custom code
+    await websocket.accept()
+
     engine = _simulations.get(simulation_id)
     if engine is None:
+        await websocket.send_json({
+            "type": "error",
+            "message": f"Simulation '{simulation_id}' not found"
+        })
         await websocket.close(code=4004, reason="Simulation not found")
         return
 
-    await manager.connect(websocket, simulation_id)
+    # Register connection with manager (already accepted)
+    if simulation_id not in manager.active_connections:
+        manager.active_connections[simulation_id] = []
+    manager.active_connections[simulation_id].append(websocket)
 
     # Set up callbacks for real-time updates
     original_on_event = engine.on_event_processed
