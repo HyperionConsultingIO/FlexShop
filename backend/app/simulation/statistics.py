@@ -5,14 +5,14 @@ Implements comprehensive metrics collection as described in the thesis,
 including flow time, makespan, utilization, tardiness, and learning metrics.
 """
 
-from dataclasses import dataclass, field
-from typing import Optional, TYPE_CHECKING
-from collections import defaultdict
 import statistics as stats
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
-    from ..models.product import Product
     from ..models.machine import Machine
+    from ..models.product import Product
 
 
 @dataclass
@@ -22,6 +22,7 @@ class PerformanceSnapshot:
 
     Used for tracking performance over time and plotting learning curves.
     """
+
     time: float
     makespan: float = 0.0
     avg_flow_time: float = 0.0
@@ -41,13 +42,14 @@ class PerformanceSnapshot:
             "avg_utilization": self.avg_utilization,
             "throughput": self.throughput,
             "products_completed": self.products_completed,
-            "tardy_products": self.tardy_products
+            "tardy_products": self.tardy_products,
         }
 
 
 @dataclass
 class StrategyUsageStats:
     """Statistics for strategy usage and performance."""
+
     times_selected: int = 0
     times_successful: int = 0  # Led to good performance
     total_performance: float = 0.0
@@ -74,9 +76,8 @@ class StrategyUsageStats:
             "avg_performance": self.avg_performance,
             "success_rate": self.success_rate,
             "recent_performance": (
-                self.performance_history[-10:]
-                if self.performance_history else []
-            )
+                self.performance_history[-10:] if self.performance_history else []
+            ),
         }
 
 
@@ -87,6 +88,7 @@ class SimulationStatistics:
 
     Tracks all metrics from the thesis plus additional useful data.
     """
+
     # Overall metrics
     total_products_entered: int = 0
     total_products_completed: int = 0
@@ -175,11 +177,7 @@ class SimulationStatistics:
             return 0.0
         return stats.mean(self.machine_utilizations.values())
 
-    def record_product_completion(
-        self,
-        product: "Product",
-        completion_time: float
-    ) -> None:
+    def record_product_completion(self, product: "Product", completion_time: float) -> None:
         """Record a product completion."""
         self.total_products_completed += 1
 
@@ -209,7 +207,7 @@ class SimulationStatistics:
         strategy_code: str,
         is_product_strategy: bool,
         performance: float,
-        threshold: float = 0.7
+        threshold: float = 0.7,
     ) -> None:
         """Record strategy usage and performance."""
         if is_product_strategy:
@@ -228,19 +226,11 @@ class SimulationStatistics:
         if len(stat.performance_history) > 100:
             stat.performance_history = stat.performance_history[-100:]
 
-    def update_machine_utilization(
-        self,
-        machine_id: int,
-        utilization: float
-    ) -> None:
+    def update_machine_utilization(self, machine_id: int, utilization: float) -> None:
         """Update utilization for a machine."""
         self.machine_utilizations[machine_id] = utilization
 
-    def record_queue_time(
-        self,
-        machine_id: int,
-        queue_time: float
-    ) -> None:
+    def record_queue_time(self, machine_id: int, queue_time: float) -> None:
         """Record queue time for a machine."""
         self.machine_queue_times[machine_id].append(queue_time)
 
@@ -258,7 +248,7 @@ class SimulationStatistics:
             avg_utilization=self.avg_utilization,
             throughput=self.throughput,
             products_completed=self.total_products_completed,
-            tardy_products=self.total_tardy_products
+            tardy_products=self.total_tardy_products,
         )
         self.snapshots.append(snapshot)
         return snapshot
@@ -277,15 +267,11 @@ class SimulationStatistics:
                 "avg_wait_time": self.avg_wait_time,
                 "throughput": self.throughput,
                 "tardiness_rate": self.tardiness_rate,
-                "avg_utilization": self.avg_utilization
+                "avg_utilization": self.avg_utilization,
             },
             "machine_utilizations": self.machine_utilizations,
-            "product_strategies": {
-                k: v.to_dict() for k, v in self.product_strategy_stats.items()
-            },
-            "machine_strategies": {
-                k: v.to_dict() for k, v in self.machine_strategy_stats.items()
-            },
+            "product_strategies": {k: v.to_dict() for k, v in self.product_strategy_stats.items()},
+            "machine_strategies": {k: v.to_dict() for k, v in self.machine_strategy_stats.items()},
             "learning_updates": self.learning_updates,
             "snapshots": [s.to_dict() for s in self.snapshots[-100:]],  # Last 100
             "simulation_time": {
@@ -295,8 +281,8 @@ class SimulationStatistics:
                     self.simulation_end_time - self.simulation_start_time
                     if self.simulation_start_time and self.simulation_end_time
                     else None
-                )
-            }
+                ),
+            },
         }
 
     def reset(self) -> None:
@@ -329,11 +315,7 @@ class MetricsCollector:
     Collects periodic snapshots for visualization and analysis.
     """
 
-    def __init__(
-        self,
-        stats: SimulationStatistics,
-        snapshot_interval: float = 10.0
-    ):
+    def __init__(self, stats: SimulationStatistics, snapshot_interval: float = 10.0):
         """
         Initialize metrics collector.
 
@@ -376,13 +358,13 @@ class MetricsCollector:
             "avg_tardiness": [s.avg_tardiness for s in self.stats.snapshots],
             "throughput": [s.throughput for s in self.stats.snapshots],
             "utilization": [s.avg_utilization for s in self.stats.snapshots],
-            "products_completed": [s.products_completed for s in self.stats.snapshots]
+            "products_completed": [s.products_completed for s in self.stats.snapshots],
         }
 
         return {
             "time_points": time_points,
             "metrics": metrics,
-            "strategy_weights": self.stats.weight_history
+            "strategy_weights": self.stats.weight_history,
         }
 
     def get_strategy_comparison(self) -> dict:
@@ -396,7 +378,7 @@ class MetricsCollector:
             product_comparison[code] = {
                 "usage_count": stat.times_selected,
                 "avg_performance": stat.avg_performance,
-                "success_rate": stat.success_rate
+                "success_rate": stat.success_rate,
             }
 
         machine_comparison = {}
@@ -404,13 +386,10 @@ class MetricsCollector:
             machine_comparison[code] = {
                 "usage_count": stat.times_selected,
                 "avg_performance": stat.avg_performance,
-                "success_rate": stat.success_rate
+                "success_rate": stat.success_rate,
             }
 
-        return {
-            "product_strategies": product_comparison,
-            "machine_strategies": machine_comparison
-        }
+        return {"product_strategies": product_comparison, "machine_strategies": machine_comparison}
 
     def reset(self) -> None:
         """Reset collector state."""

@@ -5,14 +5,15 @@ A Job represents a product type with a sequence of Tasks (operations).
 Each Task can be processed by one or more compatible machines.
 """
 
+import copy
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
-import copy
 
 
 class TaskStatus(str, Enum):
     """Status of a task in the system."""
+
     PENDING = "pending"  # Not yet ready to be processed
     WAITING = "waiting"  # Ready and waiting for machine assignment
     IN_QUEUE = "in_queue"  # Assigned to machine, waiting in queue
@@ -42,6 +43,7 @@ class Task:
         end_time: When processing completed
         priority: Priority level (higher = more urgent)
     """
+
     id: int
     job_id: int
     operation_index: int
@@ -117,7 +119,7 @@ class Task:
             "arrival_time": self.arrival_time,
             "start_time": self.start_time,
             "end_time": self.end_time,
-            "priority": self.priority
+            "priority": self.priority,
         }
 
     @classmethod
@@ -135,7 +137,7 @@ class Task:
             arrival_time=data.get("arrival_time"),
             start_time=data.get("start_time"),
             end_time=data.get("end_time"),
-            priority=data.get("priority", 0)
+            priority=data.get("priority", 0),
         )
 
     def clone(self, new_id: int, new_job_id: int) -> "Task":
@@ -148,7 +150,7 @@ class Task:
             compatible_machines=self.compatible_machines.copy(),
             processing_times=self.processing_times.copy(),
             status=TaskStatus.PENDING,
-            priority=self.priority
+            priority=self.priority,
         )
 
 
@@ -171,6 +173,7 @@ class Job:
         release_time: Earliest time this job can start
         weight: Importance weight for scheduling decisions
     """
+
     id: int
     name: str
     tasks: list[Task] = field(default_factory=list)
@@ -205,7 +208,7 @@ class Job:
         operation_type: int,
         compatible_machines: list[int],
         processing_times: dict[int, float],
-        task_id: Optional[int] = None
+        task_id: Optional[int] = None,
     ) -> Task:
         """Add a new task to the job."""
         operation_index = len(self.tasks)
@@ -215,7 +218,7 @@ class Job:
             operation_index=operation_index,
             operation_type=operation_type,
             compatible_machines=compatible_machines,
-            processing_times=processing_times
+            processing_times=processing_times,
         )
         self.tasks.append(task)
         return task
@@ -227,11 +230,7 @@ class Job:
             machines.update(task.compatible_machines)
         return machines
 
-    def create_task_instances(
-        self,
-        product_id: int,
-        task_id_start: int
-    ) -> list[Task]:
+    def create_task_instances(self, product_id: int, task_id_start: int) -> list[Task]:
         """
         Create new task instances for a product.
 
@@ -239,10 +238,7 @@ class Job:
         """
         instances = []
         for i, task in enumerate(self.tasks):
-            new_task = task.clone(
-                new_id=task_id_start + i,
-                new_job_id=product_id
-            )
+            new_task = task.clone(new_id=task_id_start + i, new_job_id=product_id)
             instances.append(new_task)
         return instances
 
@@ -254,7 +250,7 @@ class Job:
             "tasks": [task.to_dict() for task in self.tasks],
             "due_date": self.due_date,
             "release_time": self.release_time,
-            "weight": self.weight
+            "weight": self.weight,
         }
 
     @classmethod
@@ -265,7 +261,7 @@ class Job:
             name=data["name"],
             due_date=data.get("due_date"),
             release_time=data.get("release_time", 0.0),
-            weight=data.get("weight", 1.0)
+            weight=data.get("weight", 1.0),
         )
         job.tasks = [Task.from_dict(t) for t in data.get("tasks", [])]
         return job
@@ -277,7 +273,7 @@ class Job:
             name=self.name,
             due_date=self.due_date,
             release_time=self.release_time,
-            weight=self.weight
+            weight=self.weight,
         )
         new_job.tasks = [copy.deepcopy(task) for task in self.tasks]
         return new_job
@@ -285,11 +281,12 @@ class Job:
 
 # Factory functions for creating common job patterns
 
+
 def create_job_from_matrix(
     job_id: int,
     name: str,
     processing_matrix: list[list[float]],
-    machine_ids: Optional[list[int]] = None
+    machine_ids: Optional[list[int]] = None,
 ) -> Job:
     """
     Create a job from a processing time matrix.
@@ -319,9 +316,7 @@ def create_job_from_matrix(
 
         if compatible:  # Only add if there's at least one compatible machine
             job.add_task(
-                operation_type=op_idx,
-                compatible_machines=compatible,
-                processing_times=proc_times
+                operation_type=op_idx, compatible_machines=compatible, processing_times=proc_times
             )
 
     return job
@@ -352,18 +347,16 @@ def create_job_from_dict(data: dict) -> Job:
         name=data.get("name", f"Job {data['id']}"),
         due_date=data.get("due_date"),
         release_time=data.get("release_time", 0.0),
-        weight=data.get("weight", 1.0)
+        weight=data.get("weight", 1.0),
     )
 
     for task_data in data.get("tasks", []):
         # Convert processing_times keys to int if they're strings
-        processing_times = {
-            int(k): v for k, v in task_data.get("processing_times", {}).items()
-        }
+        processing_times = {int(k): v for k, v in task_data.get("processing_times", {}).items()}
         job.add_task(
             operation_type=task_data.get("operation_type", task_data.get("operation_index", 0)),
             compatible_machines=task_data.get("compatible_machines", []),
-            processing_times=processing_times
+            processing_times=processing_times,
         )
 
     return job
@@ -377,7 +370,7 @@ def create_flexible_job(
     min_time: float = 1.0,
     max_time: float = 10.0,
     flexibility: float = 1.0,
-    seed: Optional[int] = None
+    seed: Optional[int] = None,
 ) -> Job:
     """
     Create a random flexible job shop job.
@@ -396,6 +389,7 @@ def create_flexible_job(
         Randomly generated job
     """
     import random
+
     if seed is not None:
         random.seed(seed)
 
@@ -408,15 +402,10 @@ def create_flexible_job(
         compatible = random.sample(machine_ids, num_compatible)
 
         # Generate random processing times
-        proc_times = {
-            m: random.uniform(min_time, max_time)
-            for m in compatible
-        }
+        proc_times = {m: random.uniform(min_time, max_time) for m in compatible}
 
         job.add_task(
-            operation_type=op_idx,
-            compatible_machines=compatible,
-            processing_times=proc_times
+            operation_type=op_idx, compatible_machines=compatible, processing_times=proc_times
         )
 
     return job

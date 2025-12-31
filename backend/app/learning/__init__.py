@@ -10,9 +10,9 @@ Key components:
 - GeneticOperator: Handles mutation, crossover, and selection operations
 """
 
-from .memory import DecisionRecord, DecisionMemory
-from .reinforcement import ReinforcementLearner, PerformanceCalculator
-from .genetic import GeneticOperator, ChromosomeEncoder
+from .genetic import ChromosomeEncoder, GeneticOperator
+from .memory import DecisionMemory, DecisionRecord
+from .reinforcement import PerformanceCalculator, ReinforcementLearner
 
 __all__ = [
     "DecisionRecord",

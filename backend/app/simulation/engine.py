@@ -9,21 +9,21 @@ import asyncio
 import random
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Optional, Callable, Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from .events import Event, EventType, EventQueue, create_task_complete_event
-from .clock import SimulationClock, TimeUtils
-from .statistics import SimulationStatistics, MetricsCollector
-from ..config import SimulationConfig, ProductEntryMode, SimulationMode
-from ..models.workshop import Workshop
-from ..models.product import Product, ProductStatus
-from ..models.machine import Machine
+from ..config import ProductEntryMode, SimulationConfig, SimulationMode
+from ..learning.genetic import ChromosomeEncoder, GeneticOperator, InheritanceManager
+from ..learning.reinforcement import LearningParameters, PerformanceCalculator, ReinforcementLearner
 from ..models.job import Task, TaskStatus
+from ..models.machine import Machine
+from ..models.product import Product, ProductStatus
+from ..models.workshop import Workshop
 from ..strategies.base import SchedulingContext
-from ..strategies.product_strategies import get_product_strategy, PRODUCT_STRATEGIES
-from ..strategies.machine_strategies import get_machine_strategy, MACHINE_STRATEGIES
-from ..learning.reinforcement import ReinforcementLearner, LearningParameters, PerformanceCalculator
-from ..learning.genetic import GeneticOperator, ChromosomeEncoder, InheritanceManager
+from ..strategies.machine_strategies import MACHINE_STRATEGIES, get_machine_strategy
+from ..strategies.product_strategies import PRODUCT_STRATEGIES, get_product_strategy
+from .clock import SimulationClock, TimeUtils
+from .events import Event, EventQueue, EventType, create_task_complete_event
+from .statistics import MetricsCollector, SimulationStatistics
 
 if TYPE_CHECKING:
     from ..models.job import Job
@@ -31,16 +31,18 @@ if TYPE_CHECKING:
 
 class SimulationState(Enum):
     """Possible states of the simulation."""
-    IDLE = auto()       # Not started
-    RUNNING = auto()    # Active simulation
-    PAUSED = auto()     # Temporarily paused
+
+    IDLE = auto()  # Not started
+    RUNNING = auto()  # Active simulation
+    PAUSED = auto()  # Temporarily paused
     COMPLETED = auto()  # Finished
-    ERROR = auto()      # Error occurred
+    ERROR = auto()  # Error occurred
 
 
 @dataclass
 class SimulationResult:
     """Results of a completed simulation."""
+
     success: bool
     state: SimulationState
     statistics: dict
@@ -55,7 +57,7 @@ class SimulationResult:
             "statistics": self.statistics,
             "error_message": self.error_message,
             "final_time": self.final_time,
-            "products_completed": self.products_completed
+            "products_completed": self.products_completed,
         }
 
 
@@ -76,11 +78,7 @@ class SimulationEngine:
         result = await engine.run()
     """
 
-    def __init__(
-        self,
-        workshop: Workshop,
-        config: Optional[SimulationConfig] = None
-    ):
+    def __init__(self, workshop: Workshop, config: Optional[SimulationConfig] = None):
         """
         Initialize simulation engine.
 
@@ -94,7 +92,7 @@ class SimulationEngine:
         # Core simulation components
         self.clock = SimulationClock(
             is_real_time=(self.config.mode == SimulationMode.REALTIME),
-            speed_factor=self.config.realtime_speed
+            speed_factor=self.config.realtime_speed,
         )
         self.event_queue = EventQueue()
         self.statistics = SimulationStatistics()
@@ -104,21 +102,15 @@ class SimulationEngine:
         self.learning_params = LearningParameters(
             forgetting_factor=self.config.learning.forgetting_factor,
             performance_threshold=self.config.learning.performance_threshold,
-            reinforcement_signal=self.config.learning.reinforcement_signal
+            reinforcement_signal=self.config.learning.reinforcement_signal,
         )
         self.learner = ReinforcementLearner(self.learning_params)
 
         # Genetic algorithm components
         self.product_encoder = ChromosomeEncoder(list(PRODUCT_STRATEGIES.keys()))
         self.machine_encoder = ChromosomeEncoder(list(MACHINE_STRATEGIES.keys()))
-        self.genetic_operator = GeneticOperator(
-            self.product_encoder,
-            params=None  # Use defaults
-        )
-        self.inheritance_manager = InheritanceManager(
-            self.product_encoder,
-            self.genetic_operator
-        )
+        self.genetic_operator = GeneticOperator(self.product_encoder, params=None)  # Use defaults
+        self.inheritance_manager = InheritanceManager(self.product_encoder, self.genetic_operator)
 
         # State
         self.state = SimulationState.IDLE
@@ -156,10 +148,7 @@ class SimulationEngine:
         self._pause_requested = False
 
     def schedule_products(
-        self,
-        job_ids: list[int],
-        entry_mode: Optional[ProductEntryMode] = None,
-        **kwargs
+        self, job_ids: list[int], entry_mode: Optional[ProductEntryMode] = None, **kwargs
     ) -> None:
         """
         Schedule products for entry into the system.
@@ -191,24 +180,24 @@ class SimulationEngine:
         time = 0.0
         for job_id in job_ids:
             product = self.workshop.create_product(job_id)
-            self.event_queue.push(Event(
-                time=time,
-                event_type=EventType.PRODUCT_ARRIVAL,
-                entity_id=product.id,
-                data={"job_id": job_id}
-            ))
+            self.event_queue.push(
+                Event(
+                    time=time,
+                    event_type=EventType.PRODUCT_ARRIVAL,
+                    entity_id=product.id,
+                    data={"job_id": job_id},
+                )
+            )
             time += 0.01  # Small offset to maintain order
 
     def _schedule_batch(self, job_ids: list[int], batch_size: int) -> None:
         """Schedule products in batches."""
         time = 0.0
         for i in range(0, len(job_ids), batch_size):
-            batch = job_ids[i:i + batch_size]
-            self.event_queue.push(Event(
-                time=time,
-                event_type=EventType.BATCH_ARRIVAL,
-                data={"job_ids": batch}
-            ))
+            batch = job_ids[i : i + batch_size]
+            self.event_queue.push(
+                Event(time=time, event_type=EventType.BATCH_ARRIVAL, data={"job_ids": batch})
+            )
             time += 10.0  # Time between batches
 
     def _schedule_constant(self, job_ids: list[int], interval: float) -> None:
@@ -216,12 +205,14 @@ class SimulationEngine:
         time = 0.0
         for job_id in job_ids:
             product = self.workshop.create_product(job_id)
-            self.event_queue.push(Event(
-                time=time,
-                event_type=EventType.PRODUCT_ARRIVAL,
-                entity_id=product.id,
-                data={"job_id": job_id}
-            ))
+            self.event_queue.push(
+                Event(
+                    time=time,
+                    event_type=EventType.PRODUCT_ARRIVAL,
+                    entity_id=product.id,
+                    data={"job_id": job_id},
+                )
+            )
             time += interval
 
     def _schedule_random(self, job_ids: list[int], lambda_param: float) -> None:
@@ -231,12 +222,14 @@ class SimulationEngine:
             # Exponential inter-arrival times
             time += random.expovariate(lambda_param)
             product = self.workshop.create_product(job_id)
-            self.event_queue.push(Event(
-                time=time,
-                event_type=EventType.PRODUCT_ARRIVAL,
-                entity_id=product.id,
-                data={"job_id": job_id}
-            ))
+            self.event_queue.push(
+                Event(
+                    time=time,
+                    event_type=EventType.PRODUCT_ARRIVAL,
+                    entity_id=product.id,
+                    data={"job_id": job_id},
+                )
+            )
 
     async def run(self, max_time: Optional[float] = None) -> SimulationResult:
         """
@@ -306,7 +299,7 @@ class SimulationEngine:
                 state=self.state,
                 statistics=self.statistics.to_dict(),
                 final_time=self.clock.current_time,
-                products_completed=self.statistics.total_products_completed
+                products_completed=self.statistics.total_products_completed,
             )
 
         except Exception as e:
@@ -318,7 +311,7 @@ class SimulationEngine:
                 statistics=self.statistics.to_dict(),
                 error_message=str(e),
                 final_time=self.clock.current_time,
-                products_completed=self.statistics.total_products_completed
+                products_completed=self.statistics.total_products_completed,
             )
 
     def step(self) -> Optional[Event]:
@@ -336,9 +329,7 @@ class SimulationEngine:
         self.workshop.advance_time(event.time)
 
         # Process synchronously
-        asyncio.get_event_loop().run_until_complete(
-            self._process_event(event)
-        )
+        asyncio.get_event_loop().run_until_complete(self._process_event(event))
 
         return event
 
@@ -377,8 +368,7 @@ class SimulationEngine:
         if self.config.learning.enabled:
             # Try to inherit from successful parent
             inherited = self.inheritance_manager.get_inherited_chromosome(
-                product.job.id,
-                apply_mutation=True
+                product.job.id, apply_mutation=True
             )
             if inherited:
                 product.strategy_weights = self.product_encoder.decode(inherited)
@@ -393,12 +383,14 @@ class SimulationEngine:
         for job_id in job_ids:
             product = self.workshop.create_product(job_id)
             # Create individual arrival event
-            self.event_queue.push(Event(
-                time=event.time,
-                event_type=EventType.PRODUCT_ARRIVAL,
-                entity_id=product.id,
-                data={"job_id": job_id}
-            ))
+            self.event_queue.push(
+                Event(
+                    time=event.time,
+                    event_type=EventType.PRODUCT_ARRIVAL,
+                    entity_id=product.id,
+                    data={"job_id": job_id},
+                )
+            )
 
     async def _handle_task_complete(self, event: Event) -> None:
         """Handle task completion on machine."""
@@ -422,27 +414,19 @@ class SimulationEngine:
             # Check if product complete
             if product.is_complete:
                 # Record completion in statistics
-                self.statistics.record_product_completion(
-                    product,
-                    self.clock.current_time
-                )
+                self.statistics.record_product_completion(product, self.clock.current_time)
 
                 # Archive chromosome for future inheritance
                 fitness = self._calculate_product_fitness(product)
                 self.inheritance_manager.archive_chromosome(
-                    product.job.id,
-                    self.product_encoder.encode(product.strategy_weights),
-                    fitness
+                    product.job.id, self.product_encoder.encode(product.strategy_weights), fitness
                 )
             else:
                 # Route next task
                 await self._route_product_task(product)
 
         # Update machine utilization
-        self.statistics.update_machine_utilization(
-            machine.id,
-            machine.statistics.utilization
-        )
+        self.statistics.update_machine_utilization(machine.id, machine.statistics.utilization)
 
         # Start next task on machine if available
         await self._process_machine_queue(machine)
@@ -463,11 +447,13 @@ class SimulationEngine:
         self.workshop.trigger_breakdown(machine_id, repair_time)
 
         # Schedule repair event
-        self.event_queue.push(Event(
-            time=self.clock.current_time + repair_time,
-            event_type=EventType.MACHINE_REPAIR,
-            entity_id=machine_id
-        ))
+        self.event_queue.push(
+            Event(
+                time=self.clock.current_time + repair_time,
+                event_type=EventType.MACHINE_REPAIR,
+                entity_id=machine_id,
+            )
+        )
 
     async def _handle_machine_repair(self, event: Event) -> None:
         """Handle machine repair completion."""
@@ -517,7 +503,7 @@ class SimulationEngine:
             machine_selected=selected_machine.id,
             available_machines=[m.id for m in available],
             context=context.__dict__,
-            current_time=self.clock.current_time
+            current_time=self.clock.current_time,
         )
 
         # Assign task to machine
@@ -560,23 +546,21 @@ class SimulationEngine:
 
         if completion_time:
             # Schedule completion event
-            self.event_queue.push(create_task_complete_event(
-                time=completion_time,
-                task_id=task.id,
-                machine_id=machine.id,
-                product_id=task.job_id
-            ))
+            self.event_queue.push(
+                create_task_complete_event(
+                    time=completion_time,
+                    task_id=task.id,
+                    machine_id=machine.id,
+                    product_id=task.job_id,
+                )
+            )
 
             # Record queue time statistics
             if task.arrival_time is not None:
                 queue_time = self.clock.current_time - task.arrival_time
                 self.statistics.record_queue_time(machine.id, queue_time)
 
-    async def _update_learning_for_product(
-        self,
-        product: Product,
-        completed_task: Task
-    ) -> None:
+    async def _update_learning_for_product(self, product: Product, completed_task: Task) -> None:
         """Update learning after task completion."""
         # Calculate performance for this task
         performance = self._calculate_task_performance(product, completed_task)
@@ -588,22 +572,18 @@ class SimulationEngine:
 
             # Update strategy weights
             product.strategy_weights = self.learner.update_weights(
-                product.strategy_weights,
-                last_decision.strategy_used,
-                performance
+                product.strategy_weights, last_decision.strategy_used, performance
             )
 
             # Apply forgetting
-            product.strategy_weights = self.learner.apply_forgetting(
-                product.strategy_weights
-            )
+            product.strategy_weights = self.learner.apply_forgetting(product.strategy_weights)
 
             # Record statistics
             self.statistics.record_strategy_use(
                 last_decision.strategy_used,
                 is_product_strategy=True,
                 performance=performance,
-                threshold=self.learning_params.performance_threshold
+                threshold=self.learning_params.performance_threshold,
             )
 
             # Record weight snapshot periodically
@@ -612,11 +592,7 @@ class SimulationEngine:
 
             self.statistics.learning_updates += 1
 
-    def _calculate_task_performance(
-        self,
-        product: Product,
-        task: Task
-    ) -> float:
+    def _calculate_task_performance(self, product: Product, task: Task) -> float:
         """Calculate performance for a completed task."""
         if task.start_time is None or task.end_time is None:
             return 0.5
@@ -624,21 +600,18 @@ class SimulationEngine:
         # Queue time performance
         queue_time = task.start_time - (task.arrival_time or task.start_time)
         processing_time = task.end_time - task.start_time
-        queue_perf = PerformanceCalculator.calculate_queue_performance(
-            queue_time, processing_time
-        )
+        queue_perf = PerformanceCalculator.calculate_queue_performance(queue_time, processing_time)
 
         # Due date performance (if applicable)
         tardiness_perf = PerformanceCalculator.calculate_tardiness_performance(
-            task.end_time,
-            product.due_date
+            task.end_time, product.due_date
         )
 
         # Composite
         return PerformanceCalculator.calculate_composite_performance(
             queue_perf=queue_perf,
             tardiness_perf=tardiness_perf,
-            weights={"queue": 0.6, "tardiness": 0.4, "flow_time": 0, "utilization": 0}
+            weights={"queue": 0.6, "tardiness": 0.4, "flow_time": 0, "utilization": 0},
         )
 
     def _calculate_product_fitness(self, product: Product) -> float:
@@ -649,12 +622,9 @@ class SimulationEngine:
         # Estimate expected flow time
         expected = sum(t.get_avg_processing_time() for t in product.tasks) * 2
 
-        flow_perf = PerformanceCalculator.calculate_flow_time_performance(
-            flow_time, expected
-        )
+        flow_perf = PerformanceCalculator.calculate_flow_time_performance(flow_time, expected)
         tard_perf = PerformanceCalculator.calculate_tardiness_performance(
-            product.exit_time or 0,
-            product.due_date
+            product.exit_time or 0, product.due_date
         )
 
         return 0.6 * flow_perf + 0.4 * tard_perf
@@ -666,7 +636,7 @@ class SimulationEngine:
             all_machines=self.workshop.machines,
             all_products=self.workshop.products,
             pending_products_count=len(self.workshop.pending_products),
-            completed_products_count=len(self.workshop.completed_products)
+            completed_products_count=len(self.workshop.completed_products),
         )
         context.calculate_metrics()
         return context
@@ -688,8 +658,8 @@ class SimulationEngine:
             "learning": {
                 "enabled": self.config.learning.enabled,
                 "updates": self.statistics.learning_updates,
-                "learner_stats": self.learner.get_statistics()
-            }
+                "learner_stats": self.learner.get_statistics(),
+            },
         }
 
     def get_gantt_data(self) -> list[dict]:
@@ -701,7 +671,7 @@ def create_simulation(
     workshop: Workshop,
     mode: SimulationMode = SimulationMode.FAST,
     learning_enabled: bool = True,
-    **kwargs
+    **kwargs,
 ) -> SimulationEngine:
     """
     Factory function to create a configured simulation engine.
@@ -720,13 +690,15 @@ def create_simulation(
     learning_config = LearningConfig(enabled=learning_enabled)
 
     # Valid SimulationConfig parameters
-    valid_params = {'realtime_speed', 'max_time', 'product_entry_mode', 'batch_size', 'arrival_interval'}
+    valid_params = {
+        "realtime_speed",
+        "max_time",
+        "product_entry_mode",
+        "batch_size",
+        "arrival_interval",
+    }
     filtered_kwargs = {k: v for k, v in kwargs.items() if k in valid_params}
 
-    config = SimulationConfig(
-        mode=mode,
-        learning=learning_config,
-        **filtered_kwargs
-    )
+    config = SimulationConfig(mode=mode, learning=learning_config, **filtered_kwargs)
 
     return SimulationEngine(workshop, config)

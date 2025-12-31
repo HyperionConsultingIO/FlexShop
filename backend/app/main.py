@@ -5,23 +5,18 @@ This is the main entry point for the Job Shop Scheduling System backend.
 It configures and launches the FastAPI server with all API routes.
 """
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-import logging
 
-from .api import (
-    simulation_router,
-    configuration_router,
-    statistics_router,
-    websocket_router
-)
+from .api import configuration_router, simulation_router, statistics_router, websocket_router
 from .config import Settings
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -38,7 +33,8 @@ async def lifespan(app: FastAPI):
     # Shutdown
     logger.info("Shutting down Job Shop Scheduling System backend...")
     # Clean up any active simulations
-    from .api.simulation import _simulations, _simulation_tasks
+    from .api.simulation import _simulation_tasks, _simulations
+
     for sim_id, engine in list(_simulations.items()):
         engine.stop()
     for task_id, task in list(_simulation_tasks.items()):
@@ -75,7 +71,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
 )
 
 # Configure CORS
@@ -101,16 +97,13 @@ async def root():
         "name": "Job Shop Scheduling System",
         "version": "1.0.0",
         "description": "Heterarchical manufacturing control with reinforcement learning",
-        "documentation": {
-            "swagger": "/docs",
-            "redoc": "/redoc"
-        },
+        "documentation": {"swagger": "/docs", "redoc": "/redoc"},
         "endpoints": {
             "simulation": "/api/simulation",
             "configuration": "/api/configuration",
             "statistics": "/api/statistics",
-            "websocket": "/ws/simulation/{simulation_id}"
-        }
+            "websocket": "/ws/simulation/{simulation_id}",
+        },
     }
 
 
@@ -119,26 +112,23 @@ async def health_check():
     """Health check endpoint."""
     from .api.simulation import _simulations
 
-    return {
-        "status": "healthy",
-        "active_simulations": len(_simulations)
-    }
+    return {"status": "healthy", "active_simulations": len(_simulations)}
 
 
 @app.get("/api/info")
 async def api_info():
     """Get API information and available strategies."""
-    from .strategies.product_strategies import PRODUCT_STRATEGIES
     from .strategies.machine_strategies import MACHINE_STRATEGIES
+    from .strategies.product_strategies import PRODUCT_STRATEGIES
 
     return {
         "version": "1.0.0",
         "strategies": {
             "product": list(PRODUCT_STRATEGIES.keys()),
-            "machine": list(MACHINE_STRATEGIES.keys())
+            "machine": list(MACHINE_STRATEGIES.keys()),
         },
         "simulation_modes": ["fast", "real_time", "step"],
-        "product_entry_modes": ["one_by_one", "batch", "constant", "random"]
+        "product_entry_modes": ["one_by_one", "batch", "constant", "random"],
     }
 
 
@@ -147,22 +137,14 @@ async def api_info():
 async def global_exception_handler(request, exc):
     """Global exception handler."""
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
-    return {
-        "error": "Internal server error",
-        "detail": str(exc)
-    }
+    return {"error": "Internal server error", "detail": str(exc)}
 
 
 def run_server(host: str = "0.0.0.0", port: int = 8000, reload: bool = False):
     """Run the server using uvicorn."""
     import uvicorn
-    uvicorn.run(
-        "app.main:app",
-        host=host,
-        port=port,
-        reload=reload,
-        log_level="info"
-    )
+
+    uvicorn.run("app.main:app", host=host, port=port, reload=reload, log_level="info")
 
 
 if __name__ == "__main__":

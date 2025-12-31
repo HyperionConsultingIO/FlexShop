@@ -8,8 +8,8 @@ This module provides the HTTP and WebSocket interfaces for:
 - Real-time updates via WebSocket
 """
 
-from .simulation import router as simulation_router
 from .configuration import router as configuration_router
+from .simulation import router as simulation_router
 from .statistics import router as statistics_router
 from .websocket import router as websocket_router
 

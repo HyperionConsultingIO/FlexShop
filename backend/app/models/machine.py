@@ -5,10 +5,10 @@ A Machine represents a resource that can process tasks.
 In the thesis terminology, this is an EFT (Entité Fixe de Traitement).
 """
 
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional, TYPE_CHECKING
-from collections import deque
+from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from .job import Task
@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 class MachineStatus(str, Enum):
     """Status of a machine in the system."""
+
     IDLE = "idle"  # Available, not processing
     BUSY = "busy"  # Currently processing a task
     DOWN = "down"  # Broken down, unavailable
@@ -25,6 +26,7 @@ class MachineStatus(str, Enum):
 @dataclass
 class MachineStatistics:
     """Statistics for a machine's performance."""
+
     total_processing_time: float = 0.0
     total_idle_time: float = 0.0
     total_down_time: float = 0.0
@@ -58,7 +60,7 @@ class MachineStatistics:
             "max_queue_length": self.max_queue_length,
             "breakdown_count": self.breakdown_count,
             "utilization": self.utilization,
-            "avg_queue_time": self.avg_queue_time
+            "avg_queue_time": self.avg_queue_time,
         }
 
 
@@ -86,6 +88,7 @@ class Machine:
         strategy_weights: Weights for each selection strategy (learning)
         statistics: Performance statistics
     """
+
     id: int
     name: str
     capabilities: set[int] = field(default_factory=set)
@@ -113,10 +116,10 @@ class Machine:
             # Default machine strategies for task selection from queue
             self.strategy_weights = {
                 "FIFO": 1.0,  # First In First Out
-                "SPT": 1.0,   # Shortest Processing Time
-                "LPT": 1.0,   # Longest Processing Time
-                "EDD": 1.0,   # Earliest Due Date
-                "PRIORITY": 1.0  # Priority-based
+                "SPT": 1.0,  # Shortest Processing Time
+                "LPT": 1.0,  # Longest Processing Time
+                "EDD": 1.0,  # Earliest Due Date
+                "PRIORITY": 1.0,  # Priority-based
             }
 
     @property
@@ -154,6 +157,7 @@ class Machine:
     def add_to_queue(self, task: "Task", arrival_time: float) -> None:
         """Add a task to the machine's queue."""
         from .job import TaskStatus
+
         task.assigned_machine = self.id
         task.arrival_time = arrival_time
         task.status = TaskStatus.IN_QUEUE
@@ -289,11 +293,7 @@ class Machine:
         self.last_status_change = current_time
 
     def update_strategy_weight(
-        self,
-        strategy: str,
-        delta: float,
-        min_weight: float = 0.1,
-        max_weight: float = 10.0
+        self, strategy: str, delta: float, min_weight: float = 0.1, max_weight: float = 10.0
     ) -> None:
         """Update a strategy weight (for reinforcement learning)."""
         if strategy in self.strategy_weights:
@@ -301,20 +301,18 @@ class Machine:
             self.strategy_weights[strategy] = max(min_weight, min(max_weight, new_weight))
 
     def record_decision(
-        self,
-        strategy_used: str,
-        task_selected: "Task",
-        context: dict,
-        current_time: float
+        self, strategy_used: str, task_selected: "Task", context: dict, current_time: float
     ) -> None:
         """Record a decision for learning purposes."""
-        self.decision_history.append({
-            "time": current_time,
-            "strategy": strategy_used,
-            "task_id": task_selected.id,
-            "queue_length": self.queue_length,
-            "context": context
-        })
+        self.decision_history.append(
+            {
+                "time": current_time,
+                "strategy": strategy_used,
+                "task_id": task_selected.id,
+                "queue_length": self.queue_length,
+                "context": context,
+            }
+        )
 
         # Keep history bounded
         max_history = 100
@@ -341,7 +339,7 @@ class Machine:
             "current_task_id": self.current_task.id if self.current_task else None,
             "current_task_remaining": self.current_task_remaining,
             "strategy_weights": self.strategy_weights,
-            "statistics": self.statistics.to_dict()
+            "statistics": self.statistics.to_dict(),
         }
 
     @classmethod
@@ -351,7 +349,7 @@ class Machine:
             id=data["id"],
             name=data["name"],
             capabilities=set(data.get("capabilities", [])),
-            status=MachineStatus(data.get("status", "idle"))
+            status=MachineStatus(data.get("status", "idle")),
         )
         machine.strategy_weights = data.get("strategy_weights", {})
         return machine
@@ -360,7 +358,7 @@ class Machine:
 def create_machines(
     num_machines: int,
     capabilities: Optional[dict[int, set[int]]] = None,
-    names: Optional[list[str]] = None
+    names: Optional[list[str]] = None,
 ) -> list[Machine]:
     """
     Factory function to create multiple machines.

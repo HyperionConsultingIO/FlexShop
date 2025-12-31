@@ -25,15 +25,13 @@ class FIFO(MachineStrategy):
     This is the most common and fair scheduling rule,
     processing tasks in the order they arrived.
     """
+
     name = "First In First Out"
     code = "FIFO"
     description = "Process tasks in the order they arrived"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score based on arrival order (earlier = higher score).
@@ -44,16 +42,13 @@ class FIFO(MachineStrategy):
         return -task.arrival_time
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task that arrived first."""
         if not queue:
             raise ValueError("No tasks in queue")
 
-        return min(queue, key=lambda t: t.arrival_time or float('inf'))
+        return min(queue, key=lambda t: t.arrival_time or float("inf"))
 
 
 class MachineSPT(MachineStrategy):
@@ -63,29 +58,24 @@ class MachineSPT(MachineStrategy):
     This strategy minimizes average flow time and work-in-progress
     by completing quick tasks first.
     """
+
     name = "Shortest Processing Time"
     code = "SPT"
     description = "Process the task with shortest processing time first"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to processing time.
         """
         processing_time = task.get_processing_time(machine.id)
         if processing_time <= 0:
-            return float('inf')
+            return float("inf")
         return 1.0 / processing_time
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with shortest processing time."""
         if not queue:
@@ -101,15 +91,13 @@ class MachineLPT(MachineStrategy):
     This strategy might be useful for minimizing makespan
     when tasks are independent, or for batch processing.
     """
+
     name = "Longest Processing Time"
     code = "LPT"
     description = "Process the task with longest processing time first"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to processing time.
@@ -117,10 +105,7 @@ class MachineLPT(MachineStrategy):
         return task.get_processing_time(machine.id)
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with longest processing time."""
         if not queue:
@@ -136,42 +121,33 @@ class EarliestDueDate(MachineStrategy):
     This strategy minimizes maximum lateness and helps
     meet delivery commitments.
     """
+
     name = "Earliest Due Date"
     code = "EDD"
     description = "Process the task whose product has the earliest due date"
 
-    def _get_task_due_date(
-        self,
-        task: "Task",
-        context: SchedulingContext
-    ) -> float:
+    def _get_task_due_date(self, task: "Task", context: SchedulingContext) -> float:
         """Get the due date for a task's product."""
         product = context.get_product(task.job_id)
         if product and product.due_date is not None:
             return product.due_date
-        return float('inf')  # No due date = lowest priority
+        return float("inf")  # No due date = lowest priority
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to due date.
         Earlier due date = higher score.
         """
         due_date = self._get_task_due_date(task, context)
-        if due_date == float('inf'):
+        if due_date == float("inf"):
             return 0.0
         # Negative so earlier = higher
         return -due_date
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with earliest due date."""
         if not queue:
@@ -187,15 +163,12 @@ class PriorityBased(MachineStrategy):
     Tasks/products can have assigned priorities, and this strategy
     always selects the highest priority task.
     """
+
     name = "Priority Based"
     code = "PRIORITY"
     description = "Process the task with highest priority first"
 
-    def _get_task_priority(
-        self,
-        task: "Task",
-        context: SchedulingContext
-    ) -> int:
+    def _get_task_priority(self, task: "Task", context: SchedulingContext) -> int:
         """Get priority for a task (considers both task and product priority)."""
         # Start with task's own priority
         priority = task.priority
@@ -208,10 +181,7 @@ class PriorityBased(MachineStrategy):
         return priority
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to priority.
@@ -220,10 +190,7 @@ class PriorityBased(MachineStrategy):
         return float(self._get_task_priority(task, context))
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the highest priority task."""
         if not queue:
@@ -239,50 +206,42 @@ class SlackTimeBased(MachineStrategy):
     Slack = due_date - current_time - remaining_processing_time
     Lower slack = more urgent.
     """
+
     name = "Minimum Slack Time"
     code = "SLACK"
     description = "Process the task with minimum slack time (most urgent)"
 
     def _calculate_slack(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """Calculate slack time for a task."""
         product = context.get_product(task.job_id)
         if product is None or product.due_date is None:
-            return float('inf')
+            return float("inf")
 
         # Estimate remaining processing time for product
         remaining_time = 0.0
-        for t in product.tasks[product.current_task_index:]:
+        for t in product.tasks[product.current_task_index :]:
             remaining_time += t.get_avg_processing_time()
 
         slack = product.due_date - context.current_time - remaining_time
         return slack
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to slack time.
         Lower slack = higher score.
         """
         slack = self._calculate_slack(task, machine, context)
-        if slack == float('inf'):
+        if slack == float("inf"):
             return 0.0
         # Negative slack = very urgent = very high score
         return -slack
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with minimum slack time."""
         if not queue:
@@ -298,20 +257,18 @@ class CriticalRatio(MachineStrategy):
     CR = (due_date - current_time) / remaining_processing_time
     CR < 1 means the task is behind schedule.
     """
+
     name = "Critical Ratio"
     code = "CR"
     description = "Process the task with lowest critical ratio (most behind)"
 
     def _calculate_critical_ratio(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """Calculate critical ratio for a task."""
         product = context.get_product(task.job_id)
         if product is None or product.due_date is None:
-            return float('inf')
+            return float("inf")
 
         time_remaining = product.due_date - context.current_time
         if time_remaining <= 0:
@@ -319,36 +276,30 @@ class CriticalRatio(MachineStrategy):
 
         # Estimate remaining processing time
         processing_remaining = 0.0
-        for t in product.tasks[product.current_task_index:]:
+        for t in product.tasks[product.current_task_index :]:
             processing_remaining += t.get_avg_processing_time()
 
         if processing_remaining <= 0:
-            return float('inf')
+            return float("inf")
 
         return time_remaining / processing_remaining
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to critical ratio.
         Lower CR = higher score.
         """
         cr = self._calculate_critical_ratio(task, machine, context)
-        if cr == float('inf'):
+        if cr == float("inf"):
             return 0.0
         if cr <= 0:
-            return float('inf')  # Past due = highest priority
+            return float("inf")  # Past due = highest priority
         return 1.0 / cr
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with lowest critical ratio."""
         if not queue:
@@ -363,24 +314,19 @@ class RandomTask(MachineStrategy):
 
     Provides a baseline and adds exploration.
     """
+
     name = "Random"
     code = "RND"
     description = "Select a random task from the queue"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """Random score."""
         return random.random()
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select a random task."""
         if not queue:
@@ -396,15 +342,13 @@ class LongestWaitingTask(MachineStrategy):
     Similar to FIFO but explicitly prioritizes by wait time,
     which might differ if tasks are added/removed dynamically.
     """
+
     name = "Longest Waiting"
     code = "LW"
     description = "Process the task that has been waiting longest"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to waiting time.
@@ -412,10 +356,7 @@ class LongestWaitingTask(MachineStrategy):
         return task.get_waiting_time(context.current_time)
 
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """Select the task with longest waiting time."""
         if not queue:

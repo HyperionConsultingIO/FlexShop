@@ -5,10 +5,10 @@ The Workshop is the container for the entire manufacturing system,
 holding all machines, products, and configuration.
 """
 
+import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Optional
-from collections import deque
-import uuid
 
 from .job import Job, Task, TaskStatus
 from .machine import Machine, MachineStatus
@@ -18,6 +18,7 @@ from .product import Product, ProductStatus
 @dataclass
 class WorkshopStatistics:
     """Global statistics for the workshop."""
+
     total_products_entered: int = 0
     total_products_completed: int = 0
     total_products_in_system: int = 0
@@ -58,7 +59,7 @@ class WorkshopStatistics:
             "throughput": self.throughput,
             "total_tardiness": self.total_tardiness,
             "avg_tardiness": self.avg_tardiness,
-            "tardy_products": self.tardy_products
+            "tardy_products": self.tardy_products,
         }
 
 
@@ -81,6 +82,7 @@ class Workshop:
         current_time: Current simulation time
         statistics: Global statistics
     """
+
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     name: str = "Workshop"
 
@@ -118,7 +120,8 @@ class Workshop:
     def num_active_products(self) -> int:
         """Number of products currently in the system."""
         return sum(
-            1 for p in self.products.values()
+            1
+            for p in self.products.values()
             if p.status in (ProductStatus.ACTIVE, ProductStatus.WAITING)
         )
 
@@ -168,7 +171,7 @@ class Workshop:
         due_date: Optional[float] = None,
         priority: int = 0,
         inherit_from: Optional[int] = None,
-        enter_immediately: bool = False
+        enter_immediately: bool = False,
     ) -> Product:
         """
         Create a new product from a job type.
@@ -190,12 +193,7 @@ class Workshop:
         product_id = self._next_product_id
         self._next_product_id += 1
 
-        product = Product(
-            id=product_id,
-            job=job,
-            due_date=due_date,
-            priority=priority
-        )
+        product = Product(id=product_id, job=job, due_date=due_date, priority=priority)
 
         # Inherit learning from another product
         if inherit_from is not None and inherit_from in self.products:
@@ -219,10 +217,7 @@ class Workshop:
         self.statistics.total_products_in_system += 1
 
         # Log event
-        self.log_event("product_entered", {
-            "product_id": product.id,
-            "job_id": product.job.id
-        })
+        self.log_event("product_entered", {"product_id": product.id, "job_id": product.job.id})
 
     def complete_product(self, product: Product) -> None:
         """Mark a product as completed."""
@@ -248,11 +243,10 @@ class Workshop:
             self.statistics.tardy_products += 1
 
         # Log event
-        self.log_event("product_completed", {
-            "product_id": product.id,
-            "flow_time": flow_time,
-            "tardiness": tardiness
-        })
+        self.log_event(
+            "product_completed",
+            {"product_id": product.id, "flow_time": flow_time, "tardiness": tardiness},
+        )
 
     def get_available_machines(self, task: Task) -> list[Machine]:
         """Get list of available machines that can process a task."""
@@ -272,26 +266,23 @@ class Workshop:
                 idle.append(machine)
         return idle
 
-    def assign_task_to_machine(
-        self,
-        task: Task,
-        machine: Machine
-    ) -> None:
+    def assign_task_to_machine(self, task: Task, machine: Machine) -> None:
         """Assign a task to a machine's queue."""
         machine.add_to_queue(task, self.current_time)
 
         # Log event
-        self.log_event("task_assigned", {
-            "task_id": task.id,
-            "product_id": task.job_id,
-            "machine_id": machine.id,
-            "queue_position": machine.queue_length
-        })
+        self.log_event(
+            "task_assigned",
+            {
+                "task_id": task.id,
+                "product_id": task.job_id,
+                "machine_id": machine.id,
+                "queue_position": machine.queue_length,
+            },
+        )
 
     def start_task_on_machine(
-        self,
-        machine: Machine,
-        task: Optional[Task] = None
+        self, machine: Machine, task: Optional[Task] = None
     ) -> Optional[float]:
         """
         Start processing a task on a machine.
@@ -312,12 +303,15 @@ class Workshop:
             product.statistics.machines_visited.append(machine.id)
 
         # Log event
-        self.log_event("task_started", {
-            "task_id": task.id,
-            "product_id": task.job_id,
-            "machine_id": machine.id,
-            "expected_completion": completion_time
-        })
+        self.log_event(
+            "task_started",
+            {
+                "task_id": task.id,
+                "product_id": task.job_id,
+                "machine_id": machine.id,
+                "expected_completion": completion_time,
+            },
+        )
 
         return completion_time
 
@@ -350,20 +344,21 @@ class Workshop:
                 self.complete_product(product)
 
         # Log event
-        self.log_event("task_completed", {
-            "task_id": task.id,
-            "product_id": task.job_id,
-            "machine_id": machine.id,
-            "processing_time": task.end_time - task.start_time if task.end_time and task.start_time else 0
-        })
+        self.log_event(
+            "task_completed",
+            {
+                "task_id": task.id,
+                "product_id": task.job_id,
+                "machine_id": machine.id,
+                "processing_time": (
+                    task.end_time - task.start_time if task.end_time and task.start_time else 0
+                ),
+            },
+        )
 
         return task
 
-    def trigger_breakdown(
-        self,
-        machine_id: int,
-        repair_time: float
-    ) -> bool:
+    def trigger_breakdown(self, machine_id: int, repair_time: float) -> bool:
         """Trigger a machine breakdown."""
         machine = self.machines.get(machine_id)
         if machine is None or machine.is_down:
@@ -372,11 +367,14 @@ class Workshop:
         machine.breakdown(self.current_time, repair_time)
 
         # Log event
-        self.log_event("machine_breakdown", {
-            "machine_id": machine_id,
-            "repair_time": repair_time,
-            "expected_repair": self.current_time + repair_time
-        })
+        self.log_event(
+            "machine_breakdown",
+            {
+                "machine_id": machine_id,
+                "repair_time": repair_time,
+                "expected_repair": self.current_time + repair_time,
+            },
+        )
 
         return True
 
@@ -389,9 +387,7 @@ class Workshop:
         machine.repair(self.current_time)
 
         # Log event
-        self.log_event("machine_repaired", {
-            "machine_id": machine_id
-        })
+        self.log_event("machine_repaired", {"machine_id": machine_id})
 
         return True
 
@@ -403,11 +399,7 @@ class Workshop:
 
     def log_event(self, event_type: str, data: dict) -> None:
         """Log an event for replay/analysis."""
-        self.event_log.append({
-            "time": self.current_time,
-            "type": event_type,
-            "data": data
-        })
+        self.event_log.append({"time": self.current_time, "type": event_type, "data": data})
 
     def get_state_snapshot(self) -> dict:
         """Get a snapshot of current state for frontend."""
@@ -424,9 +416,9 @@ class Workshop:
                     if p.status in (ProductStatus.ACTIVE, ProductStatus.WAITING)
                 ],
                 "pending": len(self.pending_products),
-                "completed": len(self.completed_products)
+                "completed": len(self.completed_products),
             },
-            "statistics": self.statistics.to_dict()
+            "statistics": self.statistics.to_dict(),
         }
 
     def get_gantt_data(self) -> list[dict]:
@@ -438,16 +430,18 @@ class Workshop:
             for product in list(self.products.values()) + self.completed_products:
                 for task in product.tasks:
                     if task.assigned_machine == machine.id and task.start_time is not None:
-                        gantt_data.append({
-                            "machine_id": machine.id,
-                            "machine_name": machine.name,
-                            "product_id": product.id,
-                            "task_id": task.id,
-                            "operation_index": task.operation_index,
-                            "start": task.start_time,
-                            "end": task.end_time or self.current_time,
-                            "status": task.status.value
-                        })
+                        gantt_data.append(
+                            {
+                                "machine_id": machine.id,
+                                "machine_name": machine.name,
+                                "product_id": product.id,
+                                "task_id": task.id,
+                                "operation_index": task.operation_index,
+                                "start": task.start_time,
+                                "end": task.end_time or self.current_time,
+                                "status": task.status.value,
+                            }
+                        )
 
         # Sort by start time
         gantt_data.sort(key=lambda x: x["start"])
@@ -465,7 +459,7 @@ class Workshop:
             "products": {p_id: p.to_dict() for p_id, p in self.products.items()},
             "pending_products_count": len(self.pending_products),
             "completed_products_count": len(self.completed_products),
-            "statistics": self.statistics.to_dict()
+            "statistics": self.statistics.to_dict(),
         }
 
     def reset(self) -> None:
@@ -501,7 +495,7 @@ def create_workshop(
     name: str,
     num_machines: int,
     jobs: Optional[list[Job]] = None,
-    machine_names: Optional[list[str]] = None
+    machine_names: Optional[list[str]] = None,
 ) -> Workshop:
     """
     Factory function to create a workshop.

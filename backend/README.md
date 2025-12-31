@@ -138,23 +138,29 @@ Body: {
 ### Configuration
 
 ```
-GET /api/configuration/strategies
-GET /api/configuration/strategies/product
-GET /api/configuration/strategies/machine
-GET /api/configuration/learning
-PUT /api/configuration/{id}/learning
+GET  /api/configuration/strategies              # Get all available strategies
+POST /api/configuration/{id}/machines           # Configure machines
+GET  /api/configuration/{id}/machines           # Get machine config
+POST /api/configuration/{id}/jobs               # Configure jobs
+GET  /api/configuration/{id}/jobs               # Get job config
+POST /api/configuration/{id}/learning           # Update learning params
+GET  /api/configuration/{id}/learning           # Get learning config
+POST /api/configuration/{id}/product-strategy-weights   # Set product weights
+POST /api/configuration/{id}/machine-strategy-weights   # Set machine weights
 ```
 
 ### Statistics
 
 ```
-GET /api/statistics/{id}/summary
-GET /api/statistics/{id}/machines
-GET /api/statistics/{id}/products
-GET /api/statistics/{id}/strategies
-GET /api/statistics/{id}/learning
-GET /api/statistics/{id}/events?limit=50&offset=0
-GET /api/statistics/{id}/gantt
+GET /api/statistics/{id}/summary                # Overall statistics
+GET /api/statistics/{id}/machines               # Machine statistics
+GET /api/statistics/{id}/products               # Product statistics
+GET /api/statistics/{id}/strategies             # Strategy performance
+GET /api/statistics/{id}/learning               # Learning progress
+GET /api/statistics/{id}/learning-curve         # Learning curve data
+GET /api/statistics/{id}/events?limit=50&offset=0  # Event log
+GET /api/statistics/{id}/export                 # Export all data
+GET /api/simulation/{id}/gantt                  # Gantt chart data
 ```
 
 ### WebSocket
@@ -256,8 +262,34 @@ pytest tests/test_models.py -v
 # Run with coverage
 pytest tests/ --cov=app --cov-report=html
 
-# Run async tests
-pytest tests/test_api.py -v --asyncio-mode=auto
+# Run with coverage report in terminal
+pytest tests/ --cov=app --cov-report=term-missing
+```
+
+### Test Coverage
+
+Current test coverage: **66%** (200 tests passing)
+
+| Module | Coverage |
+|--------|----------|
+| `app/api/configuration.py` | 84% |
+| `app/simulation/statistics.py` | 92% |
+| `app/models/machine.py` | 81% |
+| `app/simulation/engine.py` | 73% |
+| `app/learning/genetic.py` | 71% |
+
+### Test Structure
+
+```
+tests/
+├── conftest.py           # Shared fixtures
+├── test_models.py        # Domain model tests (37 tests)
+├── test_strategies.py    # Strategy tests (19 tests)
+├── test_simulation.py    # Engine tests (42 tests)
+├── test_learning.py      # Learning system tests (29 tests)
+├── test_api.py           # API endpoint tests (29 tests)
+├── test_api_extended.py  # Extended API tests (23 tests)
+└── test_core_extended.py # Core module tests (21 tests)
 ```
 
 ## Development

@@ -9,7 +9,7 @@ These models represent the core entities:
 - Workshop: Container for the entire manufacturing system
 """
 
-from .job import Task, Job, TaskStatus
+from .job import Job, Task, TaskStatus
 from .machine import Machine, MachineStatus
 from .product import Product, ProductStatus
 from .workshop import Workshop

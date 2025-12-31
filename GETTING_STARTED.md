@@ -44,7 +44,7 @@ npm --version     # Should show 9 or higher
 ### Step 1: Clone or Download the Project
 
 ```bash
-cd C:\Users\mcher\Claude\PFE
+cd /path/to/FlexShop
 ```
 
 ### Step 2: Set Up the Backend

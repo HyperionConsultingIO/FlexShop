@@ -6,10 +6,10 @@ for managing simulation events in chronological order.
 """
 
 import heapq
+import itertools
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Optional
-import itertools
 
 
 class EventType(Enum):
@@ -18,30 +18,31 @@ class EventType(Enum):
 
     Events are processed in order of time, with priority for ties.
     """
+
     # Product lifecycle events
-    PRODUCT_ARRIVAL = auto()       # Product enters the system
-    PRODUCT_DEPARTURE = auto()     # Product leaves (completed)
+    PRODUCT_ARRIVAL = auto()  # Product enters the system
+    PRODUCT_DEPARTURE = auto()  # Product leaves (completed)
     PRODUCT_ENTERS_QUEUE = auto()  # Product joins machine queue
 
     # Task lifecycle events
-    TASK_START = auto()            # Task begins processing
-    TASK_COMPLETE = auto()         # Task finishes processing
-    TASK_ASSIGNED = auto()         # Task assigned to machine
+    TASK_START = auto()  # Task begins processing
+    TASK_COMPLETE = auto()  # Task finishes processing
+    TASK_ASSIGNED = auto()  # Task assigned to machine
 
     # Machine events
-    MACHINE_IDLE = auto()          # Machine becomes idle
-    MACHINE_BREAKDOWN = auto()     # Machine fails
-    MACHINE_REPAIR = auto()        # Machine repaired
+    MACHINE_IDLE = auto()  # Machine becomes idle
+    MACHINE_BREAKDOWN = auto()  # Machine fails
+    MACHINE_REPAIR = auto()  # Machine repaired
 
     # Learning events
-    LEARNING_UPDATE = auto()       # Trigger learning update
-    GENERATION_COMPLETE = auto()   # Genetic generation finished
+    LEARNING_UPDATE = auto()  # Trigger learning update
+    GENERATION_COMPLETE = auto()  # Genetic generation finished
 
     # Simulation control
-    SIMULATION_START = auto()      # Simulation begins
-    SIMULATION_END = auto()        # Simulation ends
-    CHECKPOINT = auto()            # Save checkpoint
-    BATCH_ARRIVAL = auto()         # Batch of products arrive
+    SIMULATION_START = auto()  # Simulation begins
+    SIMULATION_END = auto()  # Simulation ends
+    CHECKPOINT = auto()  # Save checkpoint
+    BATCH_ARRIVAL = auto()  # Batch of products arrive
 
 
 # Event priority (lower = higher priority, processed first)
@@ -78,6 +79,7 @@ class Event:
         data: Additional event data
         sequence: Insertion order for tie-breaking
     """
+
     time: float
     event_type: EventType
     entity_id: Optional[int] = None
@@ -111,7 +113,7 @@ class Event:
             "time": self.time,
             "event_type": self.event_type.name,
             "entity_id": self.entity_id,
-            "data": self.data
+            "data": self.data,
         }
 
     @classmethod
@@ -122,7 +124,7 @@ class Event:
             event_type=EventType[data["event_type"]],
             entity_id=data.get("entity_id"),
             data=data.get("data", {}),
-            sequence=sequence
+            sequence=sequence,
         )
 
 
@@ -219,11 +221,7 @@ class EventQueue:
         heapq.heapify(self._heap)
         return original_len - len(self._heap)
 
-    def remove_events_of_type(
-        self,
-        event_type: EventType,
-        entity_id: Optional[int] = None
-    ) -> int:
+    def remove_events_of_type(self, event_type: EventType, entity_id: Optional[int] = None) -> int:
         """
         Remove all events of a specific type.
 
@@ -238,7 +236,8 @@ class EventQueue:
 
         if entity_id is not None:
             self._heap = [
-                e for e in self._heap
+                e
+                for e in self._heap
                 if not (e.event_type == event_type and e.entity_id == entity_id)
             ]
         else:
@@ -247,11 +246,7 @@ class EventQueue:
         heapq.heapify(self._heap)
         return original_len - len(self._heap)
 
-    def get_events_in_range(
-        self,
-        start_time: float,
-        end_time: float
-    ) -> list[Event]:
+    def get_events_in_range(self, start_time: float, end_time: float) -> list[Event]:
         """
         Get all events within a time range (without removing).
 
@@ -262,18 +257,10 @@ class EventQueue:
         Returns:
             List of events in range, sorted by time
         """
-        events = [
-            e for e in self._heap
-            if start_time <= e.time <= end_time
-        ]
+        events = [e for e in self._heap if start_time <= e.time <= end_time]
         return sorted(events)
 
-    def reschedule_event(
-        self,
-        entity_id: int,
-        event_type: EventType,
-        new_time: float
-    ) -> bool:
+    def reschedule_event(self, entity_id: int, event_type: EventType, new_time: float) -> bool:
         """
         Reschedule an event to a new time.
 
@@ -295,7 +282,7 @@ class EventQueue:
                     event_type=event.event_type,
                     entity_id=event.entity_id,
                     data=event.data,
-                    sequence=next(self._counter)
+                    sequence=next(self._counter),
                 )
                 # Remove old and add new
                 self._heap[i] = self._heap[-1]
@@ -310,56 +297,38 @@ class EventQueue:
         return sorted([e.to_dict() for e in self._heap], key=lambda x: x["time"])
 
 
-def create_product_arrival_event(
-    time: float,
-    product_id: int,
-    job_id: int
-) -> Event:
+def create_product_arrival_event(time: float, product_id: int, job_id: int) -> Event:
     """Create a product arrival event."""
     return Event(
         time=time,
         event_type=EventType.PRODUCT_ARRIVAL,
         entity_id=product_id,
-        data={"job_id": job_id}
+        data={"job_id": job_id},
     )
 
 
 def create_task_complete_event(
-    time: float,
-    task_id: int,
-    machine_id: int,
-    product_id: int
+    time: float, task_id: int, machine_id: int, product_id: int
 ) -> Event:
     """Create a task completion event."""
     return Event(
         time=time,
         event_type=EventType.TASK_COMPLETE,
         entity_id=task_id,
-        data={"machine_id": machine_id, "product_id": product_id}
+        data={"machine_id": machine_id, "product_id": product_id},
     )
 
 
-def create_machine_breakdown_event(
-    time: float,
-    machine_id: int,
-    repair_time: float
-) -> Event:
+def create_machine_breakdown_event(time: float, machine_id: int, repair_time: float) -> Event:
     """Create a machine breakdown event."""
     return Event(
         time=time,
         event_type=EventType.MACHINE_BREAKDOWN,
         entity_id=machine_id,
-        data={"repair_time": repair_time}
+        data={"repair_time": repair_time},
     )
 
 
-def create_machine_repair_event(
-    time: float,
-    machine_id: int
-) -> Event:
+def create_machine_repair_event(time: float, machine_id: int) -> Event:
     """Create a machine repair event."""
-    return Event(
-        time=time,
-        event_type=EventType.MACHINE_REPAIR,
-        entity_id=machine_id
-    )
+    return Event(time=time, event_type=EventType.MACHINE_REPAIR, entity_id=machine_id)

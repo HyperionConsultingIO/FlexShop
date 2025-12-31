@@ -13,11 +13,11 @@ Key concepts:
 
 import random
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional, Callable
+from typing import TYPE_CHECKING, Callable, Optional
 
 if TYPE_CHECKING:
-    from ..models.product import Product
     from ..models.machine import Machine
+    from ..models.product import Product
 
 
 @dataclass
@@ -38,6 +38,7 @@ class LearningParameters:
         min_weight: Minimum allowed weight for any strategy
         max_weight: Maximum allowed weight for any strategy
     """
+
     forgetting_factor: float = 0.9
     performance_threshold: float = 0.7
     reinforcement_signal: float = 0.1
@@ -69,8 +70,7 @@ class PerformanceCalculator:
 
     @staticmethod
     def calculate_flow_time_performance(
-        actual_flow_time: float,
-        expected_flow_time: float
+        actual_flow_time: float, expected_flow_time: float
     ) -> float:
         """
         Calculate performance based on flow time.
@@ -94,10 +94,7 @@ class PerformanceCalculator:
         return min(ratio, 1.0)
 
     @staticmethod
-    def calculate_tardiness_performance(
-        completion_time: float,
-        due_date: Optional[float]
-    ) -> float:
+    def calculate_tardiness_performance(completion_time: float, due_date: Optional[float]) -> float:
         """
         Calculate performance based on meeting due date.
 
@@ -138,10 +135,7 @@ class PerformanceCalculator:
         return min(max(utilization, 0), 1.0)
 
     @staticmethod
-    def calculate_queue_performance(
-        queue_time: float,
-        processing_time: float
-    ) -> float:
+    def calculate_queue_performance(queue_time: float, processing_time: float) -> float:
         """
         Calculate performance based on queue wait time.
 
@@ -167,7 +161,7 @@ class PerformanceCalculator:
         tardiness_perf: float = 0.0,
         utilization_perf: float = 0.0,
         queue_perf: float = 0.0,
-        weights: Optional[dict[str, float]] = None
+        weights: Optional[dict[str, float]] = None,
     ) -> float:
         """
         Calculate weighted composite performance.
@@ -183,18 +177,13 @@ class PerformanceCalculator:
             Weighted average performance in [0, 1]
         """
         if weights is None:
-            weights = {
-                "flow_time": 0.3,
-                "tardiness": 0.3,
-                "utilization": 0.2,
-                "queue": 0.2
-            }
+            weights = {"flow_time": 0.3, "tardiness": 0.3, "utilization": 0.2, "queue": 0.2}
 
         total = (
-            weights.get("flow_time", 0) * flow_time_perf +
-            weights.get("tardiness", 0) * tardiness_perf +
-            weights.get("utilization", 0) * utilization_perf +
-            weights.get("queue", 0) * queue_perf
+            weights.get("flow_time", 0) * flow_time_perf
+            + weights.get("tardiness", 0) * tardiness_perf
+            + weights.get("utilization", 0) * utilization_perf
+            + weights.get("queue", 0) * queue_perf
         )
 
         weight_sum = sum(weights.values())
@@ -239,9 +228,7 @@ class ReinforcementLearner:
         self.penalizations = 0
 
     def select_strategy(
-        self,
-        weights: dict[str, float],
-        available_strategies: Optional[list[str]] = None
+        self, weights: dict[str, float], available_strategies: Optional[list[str]] = None
     ) -> str:
         """
         Select a strategy using roulette wheel selection.
@@ -279,10 +266,7 @@ class ReinforcementLearner:
         return list(weights.keys())[-1]
 
     def update_weights(
-        self,
-        weights: dict[str, float],
-        chosen_strategy: str,
-        performance: float
+        self, weights: dict[str, float], chosen_strategy: str, performance: float
     ) -> dict[str, float]:
         """
         Update strategy weights based on performance.
@@ -365,9 +349,8 @@ class ReinforcementLearner:
             "reinforcements": self.reinforcements,
             "penalizations": self.penalizations,
             "reinforcement_rate": (
-                self.reinforcements / self.total_updates
-                if self.total_updates > 0 else 0
-            )
+                self.reinforcements / self.total_updates if self.total_updates > 0 else 0
+            ),
         }
 
     def reset_statistics(self) -> None:
@@ -384,11 +367,7 @@ class AdaptiveLearner(ReinforcementLearner):
     Adjusts learning parameters based on observed performance trends.
     """
 
-    def __init__(
-        self,
-        params: Optional[LearningParameters] = None,
-        adaptation_window: int = 20
-    ):
+    def __init__(self, params: Optional[LearningParameters] = None, adaptation_window: int = 20):
         """
         Initialize adaptive learner.
 
@@ -401,10 +380,7 @@ class AdaptiveLearner(ReinforcementLearner):
         self.performance_history: list[float] = []
 
     def update_weights(
-        self,
-        weights: dict[str, float],
-        chosen_strategy: str,
-        performance: float
+        self, weights: dict[str, float], chosen_strategy: str, performance: float
     ) -> dict[str, float]:
         """Update weights with adaptive parameter adjustment."""
         # Track performance
@@ -424,27 +400,24 @@ class AdaptiveLearner(ReinforcementLearner):
             return
 
         # Calculate recent average
-        recent = self.performance_history[-self.adaptation_window // 2:]
-        older = self.performance_history[:-self.adaptation_window // 2]
+        recent = self.performance_history[-self.adaptation_window // 2 :]
+        older = self.performance_history[: -self.adaptation_window // 2]
 
         recent_avg = sum(recent) / len(recent) if recent else 0
         older_avg = sum(older) / len(older) if older else 0
 
         # If performance is improving, reduce exploration (lower sigma)
         if recent_avg > older_avg + 0.05:
-            self.params.reinforcement_signal = max(
-                0.02, self.params.reinforcement_signal * 0.95
-            )
+            self.params.reinforcement_signal = max(0.02, self.params.reinforcement_signal * 0.95)
         # If performance is declining, increase exploration
         elif recent_avg < older_avg - 0.05:
-            self.params.reinforcement_signal = min(
-                0.3, self.params.reinforcement_signal * 1.05
-            )
+            self.params.reinforcement_signal = min(0.3, self.params.reinforcement_signal * 1.05)
 
 
 def create_default_product_weights() -> dict[str, float]:
     """Create default equal weights for product strategies."""
     from ..strategies.product_strategies import PRODUCT_STRATEGIES
+
     n = len(PRODUCT_STRATEGIES)
     return {code: 1.0 / n for code in PRODUCT_STRATEGIES.keys()}
 
@@ -452,5 +425,6 @@ def create_default_product_weights() -> dict[str, float]:
 def create_default_machine_weights() -> dict[str, float]:
     """Create default equal weights for machine strategies."""
     from ..strategies.machine_strategies import MACHINE_STRATEGIES
+
     n = len(MACHINE_STRATEGIES)
     return {code: 1.0 / n for code in MACHINE_STRATEGIES.keys()}

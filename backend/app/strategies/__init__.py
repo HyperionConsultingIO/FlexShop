@@ -9,31 +9,25 @@ Based on the thesis, products and machines can use different strategies
 with weights that evolve through reinforcement learning.
 """
 
-from .base import (
-    Strategy,
-    ProductStrategy,
-    MachineStrategy,
-    SchedulingContext,
-    StrategyRegistry
-)
-from .product_strategies import (
-    ShortestProcessingTime,
-    LongestProcessingTime,
-    FirstAvailable,
-    ShortestQueueSize,
-    LongestQueueSize,
-    ShortestWaitingTime,
-    LongestWaitingTime,
-    RandomMachine,
-    PRODUCT_STRATEGIES
-)
+from .base import MachineStrategy, ProductStrategy, SchedulingContext, Strategy, StrategyRegistry
 from .machine_strategies import (
     FIFO,
-    MachineSPT,
-    MachineLPT,
+    MACHINE_STRATEGIES,
     EarliestDueDate,
+    MachineLPT,
+    MachineSPT,
     PriorityBased,
-    MACHINE_STRATEGIES
+)
+from .product_strategies import (
+    PRODUCT_STRATEGIES,
+    FirstAvailable,
+    LongestProcessingTime,
+    LongestQueueSize,
+    LongestWaitingTime,
+    RandomMachine,
+    ShortestProcessingTime,
+    ShortestQueueSize,
+    ShortestWaitingTime,
 )
 
 __all__ = [

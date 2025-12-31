@@ -11,10 +11,10 @@ Key components:
 - SimulationStatistics: Comprehensive metrics collection
 """
 
-from .events import Event, EventType, EventQueue
 from .clock import SimulationClock
-from .statistics import SimulationStatistics, MetricsCollector
 from .engine import SimulationEngine, SimulationState, create_simulation
+from .events import Event, EventQueue, EventType
+from .statistics import MetricsCollector, SimulationStatistics
 
 __all__ = [
     "Event",

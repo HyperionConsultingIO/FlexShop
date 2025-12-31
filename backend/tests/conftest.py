@@ -2,27 +2,28 @@
 Pytest fixtures for the scheduling system tests.
 """
 
-import pytest
 from typing import Dict, List
 
-from app.models.job import Task, Job, OperationType
+import pytest
+
+from app.learning.genetic import GeneticOperator, GeneticParameters
+from app.learning.reinforcement import LearningParameters, ReinforcementLearner
+from app.models.job import Job, Task, TaskStatus
 from app.models.machine import Machine
 from app.models.product import Product
 from app.models.workshop import Workshop
+from app.simulation.clock import SimulationClock
+from app.simulation.engine import SimulationEngine
+from app.strategies.machine_strategies import FIFO as FirstComeFirstServe
+from app.strategies.machine_strategies import (
+    EarliestDueDate,
+    MachineSPT,
+)
+from app.strategies.product_strategies import ShortestProcessingTime as ProductSPT
 from app.strategies.product_strategies import (
-    ShortestProcessingTime as ProductSPT,
     ShortestQueueSize,
     ShortestWaitingTime,
 )
-from app.strategies.machine_strategies import (
-    FirstComeFirstServe,
-    ShortestProcessingTime as MachineSPT,
-    EarliestDueDate,
-)
-from app.learning.reinforcement import ReinforcementLearner, LearningParameters
-from app.learning.genetic import GeneticOperator, GeneticParameters
-from app.simulation.engine import SimulationEngine
-from app.simulation.clock import SimulationClock
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def simple_task() -> Task:
         id=1,
         job_id=1,
         operation_index=0,
-        operation_type=OperationType.PROCESSING,
+        operation_type=1,
         compatible_machines=[1, 2, 3],
         processing_times={1: 10.0, 2: 12.0, 3: 8.0},
     )
@@ -46,7 +47,7 @@ def simple_job() -> Job:
             id=1,
             job_id=1,
             operation_index=0,
-            operation_type=OperationType.PROCESSING,
+            operation_type=1,
             compatible_machines=[1, 2],
             processing_times={1: 10.0, 2: 12.0},
         ),
@@ -54,7 +55,7 @@ def simple_job() -> Job:
             id=2,
             job_id=1,
             operation_index=1,
-            operation_type=OperationType.PROCESSING,
+            operation_type=1,
             compatible_machines=[3, 4],
             processing_times={3: 8.0, 4: 10.0},
         ),
@@ -62,7 +63,7 @@ def simple_job() -> Job:
             id=3,
             job_id=1,
             operation_index=2,
-            operation_type=OperationType.PROCESSING,
+            operation_type=1,
             compatible_machines=[5],
             processing_times={5: 5.0},
         ),
@@ -78,14 +79,18 @@ def multiple_jobs() -> List[Job]:
         name="Job A",
         tasks=[
             Task(
-                id=1, job_id=1, operation_index=0,
-                operation_type=OperationType.PROCESSING,
+                id=1,
+                job_id=1,
+                operation_index=0,
+                operation_type=1,
                 compatible_machines=[1, 2],
                 processing_times={1: 10.0, 2: 15.0},
             ),
             Task(
-                id=2, job_id=1, operation_index=1,
-                operation_type=OperationType.PROCESSING,
+                id=2,
+                job_id=1,
+                operation_index=1,
+                operation_type=1,
                 compatible_machines=[3],
                 processing_times={3: 8.0},
             ),
@@ -96,14 +101,18 @@ def multiple_jobs() -> List[Job]:
         name="Job B",
         tasks=[
             Task(
-                id=3, job_id=2, operation_index=0,
-                operation_type=OperationType.PROCESSING,
+                id=3,
+                job_id=2,
+                operation_index=0,
+                operation_type=1,
                 compatible_machines=[1, 3],
                 processing_times={1: 5.0, 3: 7.0},
             ),
             Task(
-                id=4, job_id=2, operation_index=1,
-                operation_type=OperationType.PROCESSING,
+                id=4,
+                job_id=2,
+                operation_index=1,
+                operation_type=1,
                 compatible_machines=[2],
                 processing_times={2: 12.0},
             ),
@@ -118,7 +127,7 @@ def simple_machine() -> Machine:
     return Machine(
         id=1,
         name="Machine 1",
-        capabilities={OperationType.PROCESSING},
+        capabilities={1},
     )
 
 
@@ -126,11 +135,11 @@ def simple_machine() -> Machine:
 def multiple_machines() -> List[Machine]:
     """Create multiple machines for testing."""
     return [
-        Machine(id=1, name="M1", capabilities={OperationType.PROCESSING}),
-        Machine(id=2, name="M2", capabilities={OperationType.PROCESSING}),
-        Machine(id=3, name="M3", capabilities={OperationType.PROCESSING}),
-        Machine(id=4, name="M4", capabilities={OperationType.PROCESSING}),
-        Machine(id=5, name="M5", capabilities={OperationType.PROCESSING}),
+        Machine(id=1, name="M1", capabilities={1}),
+        Machine(id=2, name="M2", capabilities={1}),
+        Machine(id=3, name="M3", capabilities={1}),
+        Machine(id=4, name="M4", capabilities={1}),
+        Machine(id=5, name="M5", capabilities={1}),
     ]
 
 
@@ -187,8 +196,8 @@ def genetic_params() -> GeneticParameters:
     return GeneticParameters(
         mutation_rate=0.1,
         crossover_rate=0.7,
-        tournament_size=3,
-        elitism_count=2,
+        selection_pressure=2.0,
+        elitism_rate=0.1,
     )
 
 

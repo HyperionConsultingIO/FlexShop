@@ -1,0 +1,50 @@
+{
+  "name": "Simple 3-Machine Job Shop",
+  "description": "Basic example with 3 machines and 2 job types",
+  "mode": "fast",
+  "num_machines": 3,
+  "jobs": [
+    {
+      "id": 1,
+      "name": "Job Type A",
+      "tasks": [
+        {
+          "operation_index": 0,
+          "operation_type": 1,
+          "compatible_machines": [1, 2],
+          "processing_times": {"1": 10.0, "2": 12.0}
+        },
+        {
+          "operation_index": 1,
+          "operation_type": 2,
+          "compatible_machines": [2, 3],
+          "processing_times": {"2": 8.0, "3": 10.0}
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Job Type B",
+      "tasks": [
+        {
+          "operation_index": 0,
+          "operation_type": 2,
+          "compatible_machines": [1, 3],
+          "processing_times": {"1": 15.0, "3": 12.0}
+        },
+        {
+          "operation_index": 1,
+          "operation_type": 1,
+          "compatible_machines": [1, 2],
+          "processing_times": {"1": 8.0, "2": 10.0}
+        }
+      ]
+    }
+  ],
+  "learning": {
+    "enabled": true,
+    "forgetting_factor": 0.95,
+    "performance_threshold": 0.7,
+    "reinforcement_signal": 0.1
+  }
+}

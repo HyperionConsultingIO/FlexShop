@@ -24,15 +24,13 @@ class ShortestProcessingTime(ProductStrategy):
     This strategy minimizes the actual processing time without
     considering queue delays.
     """
+
     name = "Shortest Processing Time"
     code = "SPT"
     description = "Choose the machine that processes this task fastest"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to processing time.
@@ -40,24 +38,18 @@ class ShortestProcessingTime(ProductStrategy):
         """
         processing_time = task.get_processing_time(machine.id)
         if processing_time <= 0:
-            return float('inf')
+            return float("inf")
         # Inverse so shorter time = higher score
         return 1.0 / processing_time
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with shortest processing time."""
         if not available_machines:
             raise ValueError("No available machines")
 
-        return min(
-            available_machines,
-            key=lambda m: task.get_processing_time(m.id)
-        )
+        return min(available_machines, key=lambda m: task.get_processing_time(m.id))
 
 
 class LongestProcessingTime(ProductStrategy):
@@ -67,15 +59,13 @@ class LongestProcessingTime(ProductStrategy):
     This might be useful in scenarios where longer processing
     implies higher quality or when trying to balance load.
     """
+
     name = "Longest Processing Time"
     code = "LPT"
     description = "Choose the machine that takes longest to process this task"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to processing time.
@@ -84,19 +74,13 @@ class LongestProcessingTime(ProductStrategy):
         return task.get_processing_time(machine.id)
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with longest processing time."""
         if not available_machines:
             raise ValueError("No available machines")
 
-        return max(
-            available_machines,
-            key=lambda m: task.get_processing_time(m.id)
-        )
+        return max(available_machines, key=lambda m: task.get_processing_time(m.id))
 
 
 class FirstAvailable(ProductStrategy):
@@ -106,15 +90,13 @@ class FirstAvailable(ProductStrategy):
     If all machines are busy, selects based on machine ID order.
     This represents FIFO behavior for machine selection.
     """
+
     name = "First Available"
     code = "FIFO"
     description = "Choose the first idle machine, or first in list if all busy"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score based on availability and machine order.
@@ -125,10 +107,7 @@ class FirstAvailable(ProductStrategy):
         return base_score - (machine.id * 0.01)
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select first idle machine, or first in list."""
         if not available_machines:
@@ -150,15 +129,13 @@ class ShortestQueueSize(ProductStrategy):
     This strategy tries to balance load across machines
     by choosing the one with fewer waiting tasks.
     """
+
     name = "Shortest Queue Size"
     code = "SQS"
     description = "Choose the machine with the fewest tasks in queue"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to queue length.
@@ -170,10 +147,7 @@ class ShortestQueueSize(ProductStrategy):
         return 1.0 / (effective_length + 1)
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with shortest queue."""
         if not available_machines:
@@ -194,15 +168,13 @@ class LongestQueueSize(ProductStrategy):
     popular machines indicate higher capability or when
     trying to consolidate work.
     """
+
     name = "Longest Queue Size"
     code = "LQS"
     description = "Choose the machine with the most tasks in queue"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to queue length.
@@ -213,10 +185,7 @@ class LongestQueueSize(ProductStrategy):
         return float(effective_length)
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with longest queue."""
         if not available_machines:
@@ -236,15 +205,13 @@ class ShortestWaitingTime(ProductStrategy):
     processing starts, considering both queue length and
     processing times of queued tasks.
     """
+
     name = "Shortest Waiting Time"
     code = "SWT"
     description = "Choose the machine with minimum expected wait time"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to expected wait time.
@@ -252,23 +219,17 @@ class ShortestWaitingTime(ProductStrategy):
         """
         wait_time = machine.get_expected_wait_time()
         if wait_time <= 0:
-            return float('inf')  # Idle machine = best score
+            return float("inf")  # Idle machine = best score
         return 1.0 / wait_time
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with shortest expected wait."""
         if not available_machines:
             raise ValueError("No available machines")
 
-        return min(
-            available_machines,
-            key=lambda m: m.get_expected_wait_time()
-        )
+        return min(available_machines, key=lambda m: m.get_expected_wait_time())
 
 
 class LongestWaitingTime(ProductStrategy):
@@ -278,15 +239,13 @@ class LongestWaitingTime(ProductStrategy):
     This strategy might be used to keep busy machines even busier,
     potentially for thermal efficiency or to avoid switching costs.
     """
+
     name = "Longest Waiting Time"
     code = "LWT"
     description = "Choose the machine with maximum expected wait time"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score proportional to expected wait time.
@@ -295,19 +254,13 @@ class LongestWaitingTime(ProductStrategy):
         return machine.get_expected_wait_time()
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with longest expected wait."""
         if not available_machines:
             raise ValueError("No available machines")
 
-        return max(
-            available_machines,
-            key=lambda m: m.get_expected_wait_time()
-        )
+        return max(available_machines, key=lambda m: m.get_expected_wait_time())
 
 
 class RandomMachine(ProductStrategy):
@@ -317,15 +270,13 @@ class RandomMachine(ProductStrategy):
     This strategy provides a baseline for comparison and
     adds exploration in the learning process.
     """
+
     name = "Random"
     code = "RND"
     description = "Choose a random machine from available options"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Random score for each machine.
@@ -333,10 +284,7 @@ class RandomMachine(ProductStrategy):
         return random.random()
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select a random machine."""
         if not available_machines:
@@ -352,15 +300,13 @@ class MinimumCompletionTime(ProductStrategy):
     This combines processing time and waiting time to estimate
     when the task would actually complete.
     """
+
     name = "Minimum Completion Time"
     code = "MCT"
     description = "Choose machine with earliest expected task completion"
 
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Score inversely proportional to expected completion time.
@@ -370,14 +316,11 @@ class MinimumCompletionTime(ProductStrategy):
         completion_time = wait_time + processing_time
 
         if completion_time <= 0:
-            return float('inf')
+            return float("inf")
         return 1.0 / completion_time
 
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """Select machine with minimum expected completion time."""
         if not available_machines:

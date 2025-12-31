@@ -5,9 +5,9 @@ Manages simulation time progression and provides utilities
 for time-based calculations.
 """
 
+import time as real_time
 from dataclasses import dataclass, field
 from typing import Optional
-import time as real_time
 
 
 @dataclass
@@ -26,6 +26,7 @@ class SimulationClock:
         speed_factor: How fast simulation runs vs real time (1.0 = real time)
         is_real_time: Whether to synchronize with wall clock
     """
+
     current_time: float = 0.0
     start_time: Optional[float] = None
     end_time: Optional[float] = None
@@ -87,9 +88,7 @@ class SimulationClock:
             ValueError: If new_time is before current_time
         """
         if new_time < self.current_time:
-            raise ValueError(
-                f"Cannot move time backwards: {new_time} < {self.current_time}"
-            )
+            raise ValueError(f"Cannot move time backwards: {new_time} < {self.current_time}")
         self.current_time = new_time
 
     def advance_by(self, delta: float) -> None:
@@ -197,7 +196,7 @@ class SimulationClock:
             "is_real_time": self.is_real_time,
             "elapsed_simulation": self.get_elapsed_simulation_time(),
             "elapsed_wall": self.get_elapsed_wall_time(),
-            "is_paused": self._is_paused
+            "is_paused": self._is_paused,
         }
 
     @classmethod
@@ -208,7 +207,7 @@ class SimulationClock:
             start_time=data.get("start_time"),
             end_time=data.get("end_time"),
             speed_factor=data.get("speed_factor", 1.0),
-            is_real_time=data.get("is_real_time", False)
+            is_real_time=data.get("is_real_time", False),
         )
 
 
@@ -237,9 +236,7 @@ class TimeUtils:
 
     @staticmethod
     def calculate_due_date(
-        arrival_time: float,
-        total_processing_time: float,
-        tightness_factor: float = 1.5
+        arrival_time: float, total_processing_time: float, tightness_factor: float = 1.5
     ) -> float:
         """
         Calculate a due date for a product.
@@ -255,10 +252,7 @@ class TimeUtils:
         return arrival_time + total_processing_time * tightness_factor
 
     @staticmethod
-    def calculate_tardiness(
-        completion_time: float,
-        due_date: Optional[float]
-    ) -> float:
+    def calculate_tardiness(completion_time: float, due_date: Optional[float]) -> float:
         """
         Calculate tardiness.
 
@@ -274,10 +268,7 @@ class TimeUtils:
         return max(0.0, completion_time - due_date)
 
     @staticmethod
-    def calculate_lateness(
-        completion_time: float,
-        due_date: Optional[float]
-    ) -> float:
+    def calculate_lateness(completion_time: float, due_date: Optional[float]) -> float:
         """
         Calculate lateness (can be negative if early).
 

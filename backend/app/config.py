@@ -2,14 +2,16 @@
 Configuration management for the Job Shop Scheduling System.
 """
 
-from pydantic_settings import BaseSettings
-from pydantic import Field
-from typing import Optional
 from enum import Enum
+from typing import Optional
+
+from pydantic import Field
+from pydantic_settings import BaseSettings
 
 
 class SimulationMode(str, Enum):
     """Simulation execution mode."""
+
     REALTIME = "realtime"  # With visual delays
     FAST = "fast"  # As fast as possible
     STEP = "step"  # Step-by-step execution
@@ -17,6 +19,7 @@ class SimulationMode(str, Enum):
 
 class ProductEntryMode(str, Enum):
     """How products enter the system."""
+
     ONE_BY_ONE = "one_by_one"  # Manual single product entry
     BATCH = "batch"  # Enter N products at once
     CONSTANT = "constant"  # Continuous arrival with interval
@@ -40,34 +43,19 @@ class Settings(BaseSettings):
 
     # Learning Parameters (from thesis)
     default_forgetting_factor: float = Field(
-        default=0.9,
-        ge=0.0,
-        le=1.0,
-        description="λ - Forgetting factor for old decisions"
+        default=0.9, ge=0.0, le=1.0, description="λ - Forgetting factor for old decisions"
     )
     default_performance_threshold: float = Field(
-        default=0.8,
-        ge=0.0,
-        le=1.0,
-        description="θ - Threshold for positive reinforcement"
+        default=0.8, ge=0.0, le=1.0, description="θ - Threshold for positive reinforcement"
     )
     default_reinforcement_signal: float = Field(
-        default=0.1,
-        ge=0.0,
-        le=1.0,
-        description="σ - Reinforcement signal strength"
+        default=0.1, ge=0.0, le=1.0, description="σ - Reinforcement signal strength"
     )
     default_mutation_rate: float = Field(
-        default=0.05,
-        ge=0.0,
-        le=1.0,
-        description="μ - Genetic mutation rate"
+        default=0.05, ge=0.0, le=1.0, description="μ - Genetic mutation rate"
     )
     default_crossover_rate: float = Field(
-        default=0.7,
-        ge=0.0,
-        le=1.0,
-        description="Genetic crossover rate"
+        default=0.7, ge=0.0, le=1.0, description="Genetic crossover rate"
     )
 
     # Perturbation Defaults
@@ -94,7 +82,7 @@ class LearningConfig:
         mutation_rate: float = 0.05,
         crossover_rate: float = 0.7,
         enabled: bool = True,
-        memory_size: int = 100
+        memory_size: int = 100,
     ):
         self.forgetting_factor = forgetting_factor  # λ
         self.performance_threshold = performance_threshold  # θ
@@ -112,7 +100,7 @@ class LearningConfig:
             "mutation_rate": self.mutation_rate,
             "crossover_rate": self.crossover_rate,
             "enabled": self.enabled,
-            "memory_size": self.memory_size
+            "memory_size": self.memory_size,
         }
 
     @classmethod
@@ -130,7 +118,7 @@ class PerturbationConfig:
         min_repair_time: float = 5.0,
         max_repair_time: float = 20.0,
         delay_probability: float = 0.05,
-        max_delay_factor: float = 1.5
+        max_delay_factor: float = 1.5,
     ):
         self.enabled = enabled
         self.failure_rate = failure_rate
@@ -146,7 +134,7 @@ class PerturbationConfig:
             "min_repair_time": self.min_repair_time,
             "max_repair_time": self.max_repair_time,
             "delay_probability": self.delay_probability,
-            "max_delay_factor": self.max_delay_factor
+            "max_delay_factor": self.max_delay_factor,
         }
 
     @classmethod
@@ -166,7 +154,7 @@ class SimulationConfig:
         batch_size: int = 5,
         arrival_interval: float = 10.0,
         learning: LearningConfig = None,
-        perturbation: PerturbationConfig = None
+        perturbation: PerturbationConfig = None,
     ):
         self.mode = mode
         self.realtime_speed = realtime_speed
@@ -186,7 +174,7 @@ class SimulationConfig:
             "batch_size": self.batch_size,
             "arrival_interval": self.arrival_interval,
             "learning": self.learning.to_dict(),
-            "perturbation": self.perturbation.to_dict()
+            "perturbation": self.perturbation.to_dict(),
         }
 
     @classmethod
@@ -199,7 +187,7 @@ class SimulationConfig:
             batch_size=data.get("batch_size", 5),
             arrival_interval=data.get("arrival_interval", 10.0),
             learning=LearningConfig.from_dict(data.get("learning", {})),
-            perturbation=PerturbationConfig.from_dict(data.get("perturbation", {}))
+            perturbation=PerturbationConfig.from_dict(data.get("perturbation", {})),
         )
 
 

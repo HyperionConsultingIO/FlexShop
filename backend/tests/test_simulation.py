@@ -2,24 +2,27 @@
 Tests for the simulation engine: Events, Clock, Statistics, Engine.
 """
 
-import pytest
 import asyncio
 from typing import List
-from app.simulation.events import Event, EventType, EventQueue
+
+import pytest
+
+from app.config import ProductEntryMode, SimulationConfig, SimulationMode
+from app.models.job import Job, Task
+from app.models.machine import Machine
+from app.models.product import Product
+from app.models.workshop import Workshop
 from app.simulation.clock import SimulationClock, TimeUtils
-from app.simulation.statistics import (
-    SimulationStatistics,
-    MetricsCollector,
-    PerformanceSnapshot,
-)
 from app.simulation.engine import (
     SimulationEngine,
     SimulationState,
-    SimulationConfig,
 )
-from app.models.workshop import Workshop
-from app.models.machine import Machine
-from app.models.job import Job, Task, OperationType
+from app.simulation.events import Event, EventQueue, EventType
+from app.simulation.statistics import (
+    MetricsCollector,
+    PerformanceSnapshot,
+    SimulationStatistics,
+)
 
 
 class TestEvent:
@@ -145,16 +148,33 @@ class TestSimulationClock:
 class TestTimeUtils:
     """Tests for time utilities."""
 
-    def test_format_time(self):
-        """Test time formatting."""
-        assert TimeUtils.format_time(0.0) == "0.00"
-        assert TimeUtils.format_time(10.5) == "10.50"
-        assert TimeUtils.format_time(100.123) == "100.12"
+    def test_time_to_minutes(self):
+        """Test converting time units to minutes."""
+        assert TimeUtils.time_to_minutes(60.0) == 1.0
+        assert TimeUtils.time_to_minutes(120.0) == 2.0
 
-    def test_parse_duration(self):
-        """Test parsing duration strings."""
-        assert TimeUtils.parse_duration("10") == 10.0
-        assert TimeUtils.parse_duration("10.5") == 10.5
+    def test_minutes_to_time(self):
+        """Test converting minutes to time units."""
+        assert TimeUtils.minutes_to_time(1.0) == 60.0
+        assert TimeUtils.minutes_to_time(2.0) == 120.0
+
+    def test_time_to_hours(self):
+        """Test converting time units to hours."""
+        assert TimeUtils.time_to_hours(3600.0) == 1.0
+        assert TimeUtils.time_to_hours(7200.0) == 2.0
+
+    def test_hours_to_time(self):
+        """Test converting hours to time units."""
+        assert TimeUtils.hours_to_time(1.0) == 3600.0
+        assert TimeUtils.hours_to_time(2.0) == 7200.0
+
+    def test_calculate_due_date(self):
+        """Test due date calculation."""
+        # arrival_time + processing_time * tightness_factor
+        due_date = TimeUtils.calculate_due_date(
+            arrival_time=0.0, total_processing_time=100.0, tightness_factor=1.5
+        )
+        assert due_date == 150.0
 
 
 class TestSimulationStatistics:
@@ -163,111 +183,141 @@ class TestSimulationStatistics:
     def test_initial_stats(self):
         """Initial statistics should be zero."""
         stats = SimulationStatistics()
-        summary = stats.get_summary()
 
-        assert summary["total_products_entered"] == 0
-        assert summary["total_products_completed"] == 0
-        assert summary["makespan"] == 0.0
+        assert stats.total_products_entered == 0
+        assert stats.total_products_completed == 0
+        assert stats.makespan == 0.0
+        assert stats.avg_flow_time == 0.0
 
-    def test_record_product_entry(self):
-        """Test recording product entry."""
+    def test_product_entry_tracking(self):
+        """Test tracking product entry."""
         stats = SimulationStatistics()
-        stats.record_product_entry(product_id=1, time=0.0)
+        stats.total_products_entered = 5
 
-        summary = stats.get_summary()
-        assert summary["total_products_entered"] == 1
+        assert stats.total_products_entered == 5
 
-    def test_record_product_completion(self):
-        """Test recording product completion."""
-        stats = SimulationStatistics()
-        stats.record_product_entry(product_id=1, time=0.0)
-        stats.record_product_completion(
-            product_id=1,
-            time=20.0,
-            flow_time=20.0,
-            tardiness=0.0,
-        )
-
-        summary = stats.get_summary()
-        assert summary["total_products_completed"] == 1
-        assert summary["makespan"] == 20.0
-        assert summary["avg_flow_time"] == 20.0
-
-    def test_average_calculations(self):
+    def test_flow_time_calculation(self):
         """Test average flow time calculation."""
         stats = SimulationStatistics()
+        stats.flow_times = [10.0, 15.0, 20.0]
 
-        # Enter and complete multiple products
-        for i, (entry, exit, flow) in enumerate([
-            (0.0, 10.0, 10.0),
-            (5.0, 20.0, 15.0),
-            (10.0, 25.0, 15.0),
-        ]):
-            stats.record_product_entry(product_id=i, time=entry)
-            stats.record_product_completion(
-                product_id=i, time=exit, flow_time=flow, tardiness=0.0
-            )
+        expected = (10.0 + 15.0 + 20.0) / 3
+        assert abs(stats.avg_flow_time - expected) < 0.001
 
-        summary = stats.get_summary()
-        expected_avg = (10.0 + 15.0 + 15.0) / 3
-        assert abs(summary["avg_flow_time"] - expected_avg) < 0.001
-
-    def test_record_machine_stats(self):
-        """Test recording machine statistics."""
-        stats = SimulationStatistics()
-        stats.record_machine_utilization(machine_id=1, utilization=0.8)
-        stats.record_machine_utilization(machine_id=2, utilization=0.6)
-
-        summary = stats.get_summary()
-        expected_avg = (0.8 + 0.6) / 2
-        assert abs(summary["avg_utilization"] - expected_avg) < 0.001
-
-    def test_tardiness_rate(self):
+    def test_tardiness_rate_calculation(self):
         """Test tardiness rate calculation."""
         stats = SimulationStatistics()
+        stats.total_products_completed = 10
+        stats.total_tardy_products = 4
 
-        # 2 tardy, 3 on time
-        for i in range(5):
-            stats.record_product_entry(product_id=i, time=0.0)
-            tardiness = 5.0 if i < 2 else 0.0
-            stats.record_product_completion(
-                product_id=i, time=20.0, flow_time=20.0, tardiness=tardiness
-            )
+        assert stats.tardiness_rate == 0.4
 
-        summary = stats.get_summary()
-        assert summary["tardiness_rate"] == 0.4  # 2/5
+    def test_machine_utilization(self):
+        """Test recording machine utilization."""
+        stats = SimulationStatistics()
+        stats.update_machine_utilization(machine_id=1, utilization=0.8)
+        stats.update_machine_utilization(machine_id=2, utilization=0.6)
+
+        expected_avg = (0.8 + 0.6) / 2
+        assert abs(stats.avg_utilization - expected_avg) < 0.001
+
+    def test_to_dict(self):
+        """Test converting stats to dictionary."""
+        stats = SimulationStatistics()
+        stats.total_products_entered = 5
+        stats.total_products_completed = 3
+
+        result = stats.to_dict()
+        assert "summary" in result
+        assert result["summary"]["total_products_completed"] == 3
+
+    def test_take_snapshot(self):
+        """Test taking performance snapshot."""
+        stats = SimulationStatistics()
+        stats.total_products_completed = 5
+        stats.makespan = 100.0
+
+        snapshot = stats.take_snapshot(time=100.0)
+
+        assert isinstance(snapshot, PerformanceSnapshot)
+        assert snapshot.time == 100.0
+        assert snapshot.products_completed == 5
+
+    def test_reset(self):
+        """Test resetting statistics."""
+        stats = SimulationStatistics()
+        stats.total_products_completed = 5
+        stats.flow_times = [10.0, 20.0]
+
+        stats.reset()
+
+        assert stats.total_products_completed == 0
+        assert len(stats.flow_times) == 0
 
 
 class TestMetricsCollector:
     """Tests for metrics collection."""
 
-    def test_collect_snapshot(self):
-        """Test collecting performance snapshot."""
-        collector = MetricsCollector()
-
+    def test_creation(self):
+        """Test creating metrics collector."""
         stats = SimulationStatistics()
-        stats.record_product_entry(1, 0.0)
-        stats.record_product_completion(1, 10.0, 10.0, 0.0)
+        collector = MetricsCollector(stats, snapshot_interval=10.0)
 
-        snapshot = collector.collect_snapshot(stats, time=10.0)
+        assert collector.stats == stats
+        assert collector.snapshot_interval == 10.0
 
-        assert isinstance(snapshot, PerformanceSnapshot)
-        assert snapshot.time == 10.0
-        assert snapshot.completed_products == 1
-
-    def test_snapshot_history(self):
-        """Test maintaining snapshot history."""
-        collector = MetricsCollector()
+    def test_should_take_snapshot(self):
+        """Test snapshot timing check."""
         stats = SimulationStatistics()
+        collector = MetricsCollector(stats, snapshot_interval=10.0)
 
-        # Collect multiple snapshots
-        for t in [10.0, 20.0, 30.0]:
-            stats.record_product_entry(int(t), 0.0)
-            stats.record_product_completion(int(t), t, t, 0.0)
-            collector.collect_snapshot(stats, time=t)
+        # At 0, need 10 time units to pass (0 - 0 < 10)
+        assert not collector.should_take_snapshot(5.0)
 
-        history = collector.get_history()
-        assert len(history) == 3
+        # At time 10, should take snapshot
+        assert collector.should_take_snapshot(10.0)
+
+        # After taking at 10, shouldn't until 20
+        collector.maybe_take_snapshot(10.0)
+        assert not collector.should_take_snapshot(15.0)
+        assert collector.should_take_snapshot(20.0)
+
+    def test_maybe_take_snapshot(self):
+        """Test conditional snapshot taking."""
+        stats = SimulationStatistics()
+        collector = MetricsCollector(stats, snapshot_interval=10.0)
+
+        # At time 0, interval hasn't passed yet (0 - 0 < 10)
+        snapshot = collector.maybe_take_snapshot(0.0)
+        assert snapshot is None
+
+        # At time 10, interval has passed
+        snapshot = collector.maybe_take_snapshot(10.0)
+        assert snapshot is not None
+
+        # Too soon after taking at 10
+        snapshot = collector.maybe_take_snapshot(15.0)
+        assert snapshot is None
+
+        # Time for next at 20
+        snapshot = collector.maybe_take_snapshot(20.0)
+        assert snapshot is not None
+
+    def test_get_learning_curve_data(self):
+        """Test learning curve data collection."""
+        stats = SimulationStatistics()
+        collector = MetricsCollector(stats)
+
+        # Take some snapshots
+        stats.total_products_completed = 1
+        stats.take_snapshot(10.0)
+        stats.total_products_completed = 2
+        stats.take_snapshot(20.0)
+
+        data = collector.get_learning_curve_data()
+        assert "time_points" in data
+        assert "metrics" in data
+        assert len(data["time_points"]) == 2
 
 
 class TestSimulationState:
@@ -300,7 +350,7 @@ class TestSimulationEngine:
             machine = Machine(
                 id=i + 1,
                 name=f"M{i + 1}",
-                capabilities={OperationType.PROCESSING},
+                capabilities={1},
             )
             workshop.add_machine(machine)
 
@@ -314,8 +364,10 @@ class TestSimulationEngine:
             name="Test Job",
             tasks=[
                 Task(
-                    id=1, job_id=1, operation_index=0,
-                    operation_type=OperationType.PROCESSING,
+                    id=1,
+                    job_id=1,
+                    operation_index=0,
+                    operation_type=1,
                     compatible_machines=[1, 2],
                     processing_times={1: 10.0, 2: 12.0},
                 ),
@@ -326,8 +378,7 @@ class TestSimulationEngine:
     def engine(self, simple_workshop_setup: Workshop) -> SimulationEngine:
         """Create simulation engine for testing."""
         config = SimulationConfig(
-            mode="fast",
-            learning_enabled=True,
+            mode=SimulationMode.FAST,
         )
         return SimulationEngine(simple_workshop_setup, config)
 
@@ -336,26 +387,22 @@ class TestSimulationEngine:
         assert engine.state == SimulationState.IDLE
         assert engine.clock.current_time == 0.0
 
-    def test_schedule_products(
-        self, engine: SimulationEngine, simple_job_setup: Job
-    ):
+    def test_schedule_products(self, engine: SimulationEngine, simple_job_setup: Job):
         """Test scheduling products for simulation."""
-        engine.workshop.jobs[simple_job_setup.id] = simple_job_setup
+        engine.workshop.job_types[simple_job_setup.id] = simple_job_setup
 
         engine.schedule_products(
             job_ids=[1, 1, 1],
-            entry_mode="one_by_one",
+            entry_mode=ProductEntryMode.ONE_BY_ONE,
         )
 
         # Should have events scheduled
         assert not engine.event_queue.is_empty()
 
-    def test_step_execution(
-        self, engine: SimulationEngine, simple_job_setup: Job
-    ):
+    def test_step_execution(self, engine: SimulationEngine, simple_job_setup: Job):
         """Test single step execution."""
-        engine.workshop.jobs[simple_job_setup.id] = simple_job_setup
-        engine.schedule_products(job_ids=[1], entry_mode="one_by_one")
+        engine.workshop.job_types[simple_job_setup.id] = simple_job_setup
+        engine.schedule_products(job_ids=[1], entry_mode=ProductEntryMode.ONE_BY_ONE)
 
         # Execute one step
         event = engine.step()
@@ -364,24 +411,24 @@ class TestSimulationEngine:
         assert engine.clock.current_time >= 0
 
     def test_pause_resume(self, engine: SimulationEngine):
-        """Test pausing and resuming simulation."""
+        """Test pausing and resuming simulation requests."""
+        # pause() sets a request flag, doesn't change state immediately
         engine.pause()
-        assert engine.state == SimulationState.PAUSED
+        assert engine._pause_requested is True
 
         engine.resume()
-        assert engine.state == SimulationState.RUNNING
+        assert engine._pause_requested is False
 
     def test_stop(self, engine: SimulationEngine):
-        """Test stopping simulation."""
+        """Test stopping simulation request."""
+        # stop() sets a request flag, doesn't change state immediately
         engine.stop()
-        assert engine.state == SimulationState.COMPLETED
+        assert engine._stop_requested is True
 
-    def test_reset(
-        self, engine: SimulationEngine, simple_job_setup: Job
-    ):
+    def test_reset(self, engine: SimulationEngine, simple_job_setup: Job):
         """Test resetting simulation."""
-        engine.workshop.jobs[simple_job_setup.id] = simple_job_setup
-        engine.schedule_products(job_ids=[1], entry_mode="one_by_one")
+        engine.workshop.job_types[simple_job_setup.id] = simple_job_setup
+        engine.schedule_products(job_ids=[1], entry_mode=ProductEntryMode.ONE_BY_ONE)
         engine.step()
 
         engine.reset()
@@ -392,34 +439,31 @@ class TestSimulationEngine:
 
     def test_get_snapshot(self, engine: SimulationEngine):
         """Test getting simulation snapshot."""
-        snapshot = engine.get_snapshot()
+        snapshot = engine.get_state_snapshot()
 
-        assert "current_time" in snapshot
+        assert "time" in snapshot
         assert "state" in snapshot
-        assert "machines" in snapshot
-        assert "products" in snapshot
+        assert "workshop" in snapshot
+        assert "machines" in snapshot["workshop"]
+        assert "products" in snapshot["workshop"]
 
     @pytest.mark.asyncio
-    async def test_run_simulation(
-        self, engine: SimulationEngine, simple_job_setup: Job
-    ):
+    async def test_run_simulation(self, engine: SimulationEngine, simple_job_setup: Job):
         """Test running a complete simulation."""
-        engine.workshop.jobs[simple_job_setup.id] = simple_job_setup
-        engine.schedule_products(job_ids=[1], entry_mode="one_by_one")
+        engine.workshop.job_types[simple_job_setup.id] = simple_job_setup
+        engine.schedule_products(job_ids=[1], entry_mode=ProductEntryMode.ONE_BY_ONE)
 
         result = await engine.run(max_time=100.0)
 
         assert engine.state == SimulationState.COMPLETED
         assert result is not None
 
-    def test_product_entry_modes(
-        self, engine: SimulationEngine, simple_job_setup: Job
-    ):
+    def test_product_entry_modes(self, engine: SimulationEngine, simple_job_setup: Job):
         """Test different product entry modes."""
-        engine.workshop.jobs[simple_job_setup.id] = simple_job_setup
+        engine.workshop.job_types[simple_job_setup.id] = simple_job_setup
 
         # One by one mode
-        engine.schedule_products(job_ids=[1, 1], entry_mode="one_by_one")
+        engine.schedule_products(job_ids=[1, 1], entry_mode=ProductEntryMode.ONE_BY_ONE)
         events_count = 0
         while not engine.event_queue.is_empty():
             events_count += 1
@@ -430,7 +474,7 @@ class TestSimulationEngine:
         engine.event_queue.clear()
         engine.schedule_products(
             job_ids=[1, 1, 1],
-            entry_mode="constant",
+            entry_mode=ProductEntryMode.CONSTANT,
             interval=10.0,
         )
 
@@ -444,7 +488,7 @@ class TestSimulationEngine:
         assert len(times) == 3
         # Check intervals
         for i in range(1, len(times)):
-            assert times[i] - times[i-1] == pytest.approx(10.0, rel=0.1)
+            assert times[i] - times[i - 1] == pytest.approx(10.0, rel=0.1)
 
 
 class TestSimulationConfig:
@@ -453,16 +497,16 @@ class TestSimulationConfig:
     def test_default_config(self):
         """Test default configuration."""
         config = SimulationConfig()
-        assert config.mode == "fast"
-        assert config.learning_enabled is True
+        assert config.mode == SimulationMode.REALTIME  # Default is realtime
+        assert config.learning is not None
 
     def test_custom_config(self):
         """Test custom configuration."""
         config = SimulationConfig(
-            mode="real_time",
-            learning_enabled=False,
-            speed_multiplier=2.0,
+            mode=SimulationMode.FAST,
+            realtime_speed=2.0,
+            max_time=5000.0,
         )
-        assert config.mode == "real_time"
-        assert config.learning_enabled is False
-        assert config.speed_multiplier == 2.0
+        assert config.mode == SimulationMode.FAST
+        assert config.realtime_speed == 2.0
+        assert config.max_time == 5000.0

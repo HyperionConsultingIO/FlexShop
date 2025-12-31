@@ -7,7 +7,7 @@ In the thesis terminology, this is an EMP (Entité Mobile Produit).
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from .job import Job, Task
@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 class ProductStatus(str, Enum):
     """Status of a product in the system."""
+
     PENDING = "pending"  # Not yet entered the system
     ACTIVE = "active"  # In the system, processing tasks
     WAITING = "waiting"  # Waiting for next task to start
@@ -25,6 +26,7 @@ class ProductStatus(str, Enum):
 @dataclass
 class ProductStatistics:
     """Statistics for a product's journey through the system."""
+
     total_processing_time: float = 0.0
     total_waiting_time: float = 0.0
     total_queue_time: float = 0.0
@@ -53,13 +55,14 @@ class ProductStatistics:
             "efficiency": self.efficiency,
             "machines_visited": self.machines_visited,
             "strategies_used": self.strategies_used,
-            "decisions_made": self.decisions_made
+            "decisions_made": self.decisions_made,
         }
 
 
 @dataclass
 class DecisionRecord:
     """Record of a decision made by a product."""
+
     timestamp: float
     task_index: int
     strategy_used: str
@@ -76,7 +79,7 @@ class DecisionRecord:
             "machine_selected": self.machine_selected,
             "available_machines": self.available_machines,
             "context": self.context,
-            "performance": self.performance
+            "performance": self.performance,
         }
 
 
@@ -109,6 +112,7 @@ class Product:
         chromosome: Genetic representation for evolution
         statistics: Performance statistics
     """
+
     id: int
     job: "Job"
     tasks: list["Task"] = field(default_factory=list)
@@ -135,14 +139,14 @@ class Product:
         # Default product strategies for machine selection
         if not self.strategy_weights:
             self.strategy_weights = {
-                "SPT": 1.0,   # Shortest Processing Time
-                "LPT": 1.0,   # Longest Processing Time
+                "SPT": 1.0,  # Shortest Processing Time
+                "LPT": 1.0,  # Longest Processing Time
                 "FIFO": 1.0,  # First available (First In First Out)
-                "SQS": 1.0,   # Shortest Queue Size
-                "LQS": 1.0,   # Longest Queue Size
-                "SWT": 1.0,   # Shortest Waiting Time
-                "LWT": 1.0,   # Longest Waiting Time
-                "RND": 1.0,   # Random
+                "SQS": 1.0,  # Shortest Queue Size
+                "LQS": 1.0,  # Longest Queue Size
+                "SWT": 1.0,  # Shortest Waiting Time
+                "LWT": 1.0,  # Longest Waiting Time
+                "RND": 1.0,  # Random
             }
 
         # Initialize chromosome from weights if not provided
@@ -169,6 +173,7 @@ class Product:
     def num_completed_tasks(self) -> int:
         """Number of tasks completed."""
         from .job import TaskStatus
+
         return sum(1 for t in self.tasks if t.status == TaskStatus.COMPLETED)
 
     @property
@@ -213,7 +218,9 @@ class Product:
             # Calculate waiting/queue time as remainder
             non_processing = total_time - self.statistics.total_processing_time
             # Split between waiting and queue based on recorded queue times
-            self.statistics.total_waiting_time = max(0, non_processing - self.statistics.total_queue_time)
+            self.statistics.total_waiting_time = max(
+                0, non_processing - self.statistics.total_queue_time
+            )
 
     def get_flow_time(self) -> Optional[float]:
         """Get total time in system (if completed)."""
@@ -243,11 +250,7 @@ class Product:
         return self.exit_time - self.due_date
 
     def update_strategy_weight(
-        self,
-        strategy: str,
-        delta: float,
-        min_weight: float = 0.1,
-        max_weight: float = 10.0
+        self, strategy: str, delta: float, min_weight: float = 0.1, max_weight: float = 10.0
     ) -> None:
         """Update a strategy weight (for reinforcement learning)."""
         if strategy in self.strategy_weights:
@@ -285,7 +288,7 @@ class Product:
         machine_selected: int,
         available_machines: list[int],
         context: dict,
-        current_time: float
+        current_time: float,
     ) -> DecisionRecord:
         """Record a decision for learning purposes."""
         record = DecisionRecord(
@@ -294,18 +297,14 @@ class Product:
             strategy_used=strategy_used,
             machine_selected=machine_selected,
             available_machines=available_machines,
-            context=context
+            context=context,
         )
         self.decision_memory.append(record)
         self.statistics.strategies_used.append(strategy_used)
         self.statistics.decisions_made += 1
         return record
 
-    def update_decision_performance(
-        self,
-        decision_index: int,
-        performance: float
-    ) -> None:
+    def update_decision_performance(self, decision_index: int, performance: float) -> None:
         """Update the performance result for a past decision."""
         if 0 <= decision_index < len(self.decision_memory):
             self.decision_memory[decision_index].performance = performance
@@ -317,11 +316,7 @@ class Product:
             return 0.0
         return sum(recent) / len(recent)
 
-    def inherit_weights(
-        self,
-        parent: "Product",
-        inheritance_factor: float = 0.5
-    ) -> None:
+    def inherit_weights(self, parent: "Product", inheritance_factor: float = 0.5) -> None:
         """
         Inherit strategy weights from a parent product.
 
@@ -334,8 +329,7 @@ class Product:
                 own_weight = self.strategy_weights[strategy]
                 # Blend own and parent weights
                 self.strategy_weights[strategy] = (
-                    inheritance_factor * parent_weight +
-                    (1 - inheritance_factor) * own_weight
+                    inheritance_factor * parent_weight + (1 - inheritance_factor) * own_weight
                 )
         self._sync_chromosome()
         self.parent_ids.append(parent.id)
@@ -357,7 +351,7 @@ class Product:
             "num_remaining_tasks": self.num_remaining_tasks,
             "strategy_weights": self.strategy_weights,
             "statistics": self.statistics.to_dict(),
-            "tasks": [t.to_dict() for t in self.tasks]
+            "tasks": [t.to_dict() for t in self.tasks],
         }
 
     def to_summary_dict(self) -> dict:
@@ -369,7 +363,7 @@ class Product:
             "progress": self.progress,
             "current_task_index": self.current_task_index,
             "entry_time": self.entry_time,
-            "exit_time": self.exit_time
+            "exit_time": self.exit_time,
         }
 
 
@@ -380,7 +374,7 @@ def create_product(
     due_date: Optional[float] = None,
     priority: int = 0,
     inherit_from: Optional[Product] = None,
-    inheritance_factor: float = 0.5
+    inheritance_factor: float = 0.5,
 ) -> Product:
     """
     Factory function to create a product.
@@ -397,12 +391,7 @@ def create_product(
     Returns:
         New Product instance
     """
-    product = Product(
-        id=product_id,
-        job=job,
-        due_date=due_date,
-        priority=priority
-    )
+    product = Product(id=product_id, job=job, due_date=due_date, priority=priority)
 
     if inherit_from is not None:
         product.inherit_weights(inherit_from, inheritance_factor)

@@ -7,7 +7,7 @@ as well as the context object that provides information for decision-making.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Optional, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from ..models.job import Task
@@ -23,6 +23,7 @@ class SchedulingContext:
     This provides all the information a strategy needs to make a decision,
     without requiring direct access to the workshop object.
     """
+
     current_time: float
     all_machines: dict[int, "Machine"] = field(default_factory=dict)
     all_products: dict[int, "Product"] = field(default_factory=dict)
@@ -55,8 +56,7 @@ class SchedulingContext:
             self.avg_utilization = sum(utilizations) / len(utilizations)
 
             active_products = sum(
-                1 for p in self.all_products.values()
-                if p.status.value in ("active", "waiting")
+                1 for p in self.all_products.values() if p.status.value in ("active", "waiting")
             )
             self.system_load = active_products / len(self.all_machines) if self.all_machines else 0
 
@@ -68,6 +68,7 @@ class Strategy(ABC):
     A strategy encapsulates a decision-making rule that can be used
     by either products (for machine selection) or machines (for task selection).
     """
+
     name: str = "BaseStrategy"
     code: str = "BASE"
     description: str = "Base strategy class"
@@ -101,10 +102,7 @@ class ProductStrategy(Strategy):
 
     @abstractmethod
     def select_machine(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> "Machine":
         """
         Select a machine for the given task.
@@ -121,10 +119,7 @@ class ProductStrategy(Strategy):
 
     @abstractmethod
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Calculate a score for assigning task to machine.
@@ -140,10 +135,7 @@ class ProductStrategy(Strategy):
         pass
 
     def rank_machines(
-        self,
-        task: "Task",
-        available_machines: list["Machine"],
-        context: SchedulingContext
+        self, task: "Task", available_machines: list["Machine"], context: SchedulingContext
     ) -> list[tuple["Machine", float]]:
         """
         Rank all available machines by their scores.
@@ -168,10 +160,7 @@ class MachineStrategy(Strategy):
 
     @abstractmethod
     def select_task(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> "Task":
         """
         Select a task from the machine's queue.
@@ -188,10 +177,7 @@ class MachineStrategy(Strategy):
 
     @abstractmethod
     def calculate_score(
-        self,
-        task: "Task",
-        machine: "Machine",
-        context: SchedulingContext
+        self, task: "Task", machine: "Machine", context: SchedulingContext
     ) -> float:
         """
         Calculate a score for processing a task.
@@ -207,20 +193,14 @@ class MachineStrategy(Strategy):
         pass
 
     def rank_tasks(
-        self,
-        machine: "Machine",
-        queue: list["Task"],
-        context: SchedulingContext
+        self, machine: "Machine", queue: list["Task"], context: SchedulingContext
     ) -> list[tuple["Task", float]]:
         """
         Rank all tasks in queue by their scores.
 
         Returns list of (task, score) tuples sorted by score descending.
         """
-        scored = [
-            (task, self.calculate_score(task, machine, context))
-            for task in queue
-        ]
+        scored = [(task, self.calculate_score(task, machine, context)) for task in queue]
         scored.sort(key=lambda x: x[1], reverse=True)
         return scored
 
@@ -231,6 +211,7 @@ class StrategyRegistry:
 
     Provides factory methods for creating strategies by name/code.
     """
+
     _product_strategies: dict[str, type[ProductStrategy]] = {}
     _machine_strategies: dict[str, type[MachineStrategy]] = {}
 
@@ -284,7 +265,7 @@ def weighted_strategy_selection(
     weights: dict[str, float],
     select_func: callable,
     *args,
-    **kwargs
+    **kwargs,
 ) -> tuple[Any, str]:
     """
     Select using weighted combination of strategies.
@@ -330,7 +311,7 @@ def score_based_selection(
     score_func: callable,
     candidates: list,
     *args,
-    **kwargs
+    **kwargs,
 ) -> tuple[Any, dict[str, float]]:
     """
     Select candidate using weighted scores from multiple strategies.

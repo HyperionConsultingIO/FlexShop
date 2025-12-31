@@ -10,10 +10,10 @@ The genetic algorithm allows:
 - Crossover to combine successful strategies from multiple parents
 """
 
+import math
 import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional, Tuple
-import math
 
 if TYPE_CHECKING:
     from ..models.product import Product
@@ -32,6 +32,7 @@ class GeneticParameters:
         selection_pressure: For tournament selection (1.5-3.0)
         elitism_rate: Fraction of best individuals to preserve (0-0.2)
     """
+
     mutation_rate: float = 0.05
     mutation_strength: float = 0.2
     crossover_rate: float = 0.7
@@ -98,8 +99,7 @@ class ChromosomeEncoder:
         """
         if len(chromosome) != self.num_genes:
             raise ValueError(
-                f"Chromosome length {len(chromosome)} doesn't match "
-                f"expected {self.num_genes}"
+                f"Chromosome length {len(chromosome)} doesn't match " f"expected {self.num_genes}"
             )
 
         weights = {}
@@ -134,11 +134,7 @@ class GeneticOperator:
     - Selection: Choosing parents based on fitness
     """
 
-    def __init__(
-        self,
-        encoder: ChromosomeEncoder,
-        params: Optional[GeneticParameters] = None
-    ):
+    def __init__(self, encoder: ChromosomeEncoder, params: Optional[GeneticParameters] = None):
         """
         Initialize genetic operator.
 
@@ -184,9 +180,7 @@ class GeneticOperator:
         return mutated
 
     def crossover(
-        self,
-        parent1: list[float],
-        parent2: list[float]
+        self, parent1: list[float], parent2: list[float]
     ) -> Tuple[list[float], list[float]]:
         """
         Perform crossover between two parent chromosomes.
@@ -211,9 +205,7 @@ class GeneticOperator:
             return self._uniform_crossover(parent1, parent2)
 
     def _single_point_crossover(
-        self,
-        parent1: list[float],
-        parent2: list[float]
+        self, parent1: list[float], parent2: list[float]
     ) -> Tuple[list[float], list[float]]:
         """Single-point crossover."""
         point = random.randint(1, len(parent1) - 1)
@@ -224,9 +216,7 @@ class GeneticOperator:
         return self._normalize_chromosome(child1), self._normalize_chromosome(child2)
 
     def _two_point_crossover(
-        self,
-        parent1: list[float],
-        parent2: list[float]
+        self, parent1: list[float], parent2: list[float]
     ) -> Tuple[list[float], list[float]]:
         """Two-point crossover."""
         n = len(parent1)
@@ -239,9 +229,7 @@ class GeneticOperator:
         return self._normalize_chromosome(child1), self._normalize_chromosome(child2)
 
     def _uniform_crossover(
-        self,
-        parent1: list[float],
-        parent2: list[float]
+        self, parent1: list[float], parent2: list[float]
     ) -> Tuple[list[float], list[float]]:
         """Uniform crossover - each gene randomly from either parent."""
         child1 = []
@@ -266,9 +254,7 @@ class GeneticOperator:
         return [g / total for g in chromosome]
 
     def select_parents(
-        self,
-        population: list[list[float]],
-        fitness_scores: list[float]
+        self, population: list[list[float]], fitness_scores: list[float]
     ) -> Tuple[list[float], list[float]]:
         """
         Select two parents using tournament selection.
@@ -292,10 +278,7 @@ class GeneticOperator:
         return parent1, parent2
 
     def _tournament_select(
-        self,
-        population: list[list[float]],
-        fitness_scores: list[float],
-        tournament_size: int = 3
+        self, population: list[list[float]], fitness_scores: list[float], tournament_size: int = 3
     ) -> list[float]:
         """Tournament selection."""
         tournament_size = min(tournament_size, len(population))
@@ -305,9 +288,7 @@ class GeneticOperator:
         return population[best_idx].copy()
 
     def roulette_select(
-        self,
-        population: list[list[float]],
-        fitness_scores: list[float]
+        self, population: list[list[float]], fitness_scores: list[float]
     ) -> list[float]:
         """Roulette wheel selection based on fitness."""
         # Ensure all fitness scores are positive
@@ -326,9 +307,7 @@ class GeneticOperator:
         return population[-1].copy()
 
     def evolve_population(
-        self,
-        population: list[list[float]],
-        fitness_scores: list[float]
+        self, population: list[list[float]], fitness_scores: list[float]
     ) -> list[list[float]]:
         """
         Evolve a population through selection, crossover, and mutation.
@@ -348,9 +327,7 @@ class GeneticOperator:
         if num_elite > 0:
             # Get indices of best individuals
             elite_indices = sorted(
-                range(len(fitness_scores)),
-                key=lambda i: fitness_scores[i],
-                reverse=True
+                range(len(fitness_scores)), key=lambda i: fitness_scores[i], reverse=True
             )[:num_elite]
             for idx in elite_indices:
                 new_population.append(population[idx].copy())
@@ -371,10 +348,7 @@ class GeneticOperator:
 
     def get_statistics(self) -> dict:
         """Get genetic operator statistics."""
-        return {
-            "total_mutations": self.total_mutations,
-            "total_crossovers": self.total_crossovers
-        }
+        return {"total_mutations": self.total_mutations, "total_crossovers": self.total_crossovers}
 
     def reset_statistics(self) -> None:
         """Reset statistics."""
@@ -390,11 +364,7 @@ class InheritanceManager:
     preferences from successful previous products of the same type.
     """
 
-    def __init__(
-        self,
-        encoder: ChromosomeEncoder,
-        genetic_operator: GeneticOperator
-    ):
+    def __init__(self, encoder: ChromosomeEncoder, genetic_operator: GeneticOperator):
         """
         Initialize inheritance manager.
 
@@ -409,12 +379,7 @@ class InheritanceManager:
         self.archives: dict[int, list[Tuple[list[float], float]]] = {}
         self.max_archive_size = 20
 
-    def archive_chromosome(
-        self,
-        job_id: int,
-        chromosome: list[float],
-        fitness: float
-    ) -> None:
+    def archive_chromosome(self, job_id: int, chromosome: list[float], fitness: float) -> None:
         """
         Archive a chromosome for potential inheritance.
 
@@ -430,12 +395,10 @@ class InheritanceManager:
 
         # Keep only best chromosomes
         self.archives[job_id].sort(key=lambda x: x[1], reverse=True)
-        self.archives[job_id] = self.archives[job_id][:self.max_archive_size]
+        self.archives[job_id] = self.archives[job_id][: self.max_archive_size]
 
     def get_inherited_chromosome(
-        self,
-        job_id: int,
-        apply_mutation: bool = True
+        self, job_id: int, apply_mutation: bool = True
     ) -> Optional[list[float]]:
         """
         Get a chromosome to inherit for a new product.
@@ -477,10 +440,7 @@ class InheritanceManager:
         return chromosome
 
     def get_hybrid_chromosome(
-        self,
-        job_id: int,
-        parent1_weights: dict[str, float],
-        parent2_id: Optional[int] = None
+        self, job_id: int, parent1_weights: dict[str, float], parent2_id: Optional[int] = None
     ) -> list[float]:
         """
         Create a hybrid chromosome from a parent and archived chromosomes.
@@ -518,10 +478,12 @@ class InheritanceManager:
 def create_product_encoder() -> ChromosomeEncoder:
     """Create encoder for product strategy chromosomes."""
     from ..strategies.product_strategies import PRODUCT_STRATEGIES
+
     return ChromosomeEncoder(list(PRODUCT_STRATEGIES.keys()))
 
 
 def create_machine_encoder() -> ChromosomeEncoder:
     """Create encoder for machine strategy chromosomes."""
     from ..strategies.machine_strategies import MACHINE_STRATEGIES
+
     return ChromosomeEncoder(list(MACHINE_STRATEGIES.keys()))

@@ -97,7 +97,8 @@ ml = [
 flexshop = "flexshop.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["app*"]
 
 [tool.black]
 line-length = 100
@@ -127,10 +128,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --cov=flexshop --cov-report=term-missing"
+addopts = "-v --cov=app --cov-report=term-missing"
 
 [tool.coverage.run]
-source = ["src/flexshop"]
+source = ["app"]
 branch = true
 
 [tool.coverage.report]

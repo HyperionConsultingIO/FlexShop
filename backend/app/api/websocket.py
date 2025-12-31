@@ -4,13 +4,14 @@ WebSocket API for real-time simulation updates.
 Provides WebSocket endpoints for streaming simulation state to frontend clients.
 """
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import Optional
 import asyncio
 import json
+from typing import Optional
 
-from .simulation import _simulations
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
 from ..simulation.engine import SimulationState
+from .simulation import _simulations
 
 router = APIRouter()
 
@@ -85,10 +86,9 @@ async def websocket_endpoint(websocket: WebSocket, simulation_id: str):
 
     engine = _simulations.get(simulation_id)
     if engine is None:
-        await websocket.send_json({
-            "type": "error",
-            "message": f"Simulation '{simulation_id}' not found"
-        })
+        await websocket.send_json(
+            {"type": "error", "message": f"Simulation '{simulation_id}' not found"}
+        )
         await websocket.close(code=4004, reason="Simulation not found")
         return
 
@@ -102,18 +102,14 @@ async def websocket_endpoint(websocket: WebSocket, simulation_id: str):
     original_on_state = engine.on_state_change
 
     async def broadcast_event(event):
-        await manager.broadcast(simulation_id, {
-            "type": "event",
-            "data": event.to_dict()
-        })
+        await manager.broadcast(simulation_id, {"type": "event", "data": event.to_dict()})
         if original_on_event:
             original_on_event(event)
 
     async def broadcast_state_change(state):
-        await manager.broadcast(simulation_id, {
-            "type": "state_change",
-            "data": {"state": state.name}
-        })
+        await manager.broadcast(
+            simulation_id, {"type": "state_change", "data": {"state": state.name}}
+        )
         if original_on_state:
             original_on_state(state)
 
@@ -121,24 +117,16 @@ async def websocket_endpoint(websocket: WebSocket, simulation_id: str):
     engine.on_state_change = lambda s: asyncio.create_task(broadcast_state_change(s))
 
     # Send initial state
-    await websocket.send_json({
-        "type": "state_update",
-        "data": engine.get_state_snapshot()
-    })
+    await websocket.send_json({"type": "state_update", "data": engine.get_state_snapshot()})
 
     try:
         # Start periodic state updates
-        update_task = asyncio.create_task(
-            periodic_state_update(websocket, simulation_id)
-        )
+        update_task = asyncio.create_task(periodic_state_update(websocket, simulation_id))
 
         # Handle incoming messages
         while True:
             try:
-                data = await asyncio.wait_for(
-                    websocket.receive_text(),
-                    timeout=1.0
-                )
+                data = await asyncio.wait_for(websocket.receive_text(), timeout=1.0)
                 message = json.loads(data)
                 await handle_client_message(websocket, simulation_id, message)
             except asyncio.TimeoutError:
@@ -168,78 +156,56 @@ async def periodic_state_update(websocket: WebSocket, simulation_id: str):
             break
 
         try:
-            await websocket.send_json({
-                "type": "state_update",
-                "data": engine.get_state_snapshot()
-            })
+            await websocket.send_json({"type": "state_update", "data": engine.get_state_snapshot()})
         except Exception:
             break
 
 
-async def handle_client_message(
-    websocket: WebSocket,
-    simulation_id: str,
-    message: dict
-):
+async def handle_client_message(websocket: WebSocket, simulation_id: str, message: dict):
     """Handle commands from WebSocket client."""
     engine = _simulations.get(simulation_id)
     if engine is None:
-        await websocket.send_json({
-            "type": "error",
-            "message": "Simulation not found"
-        })
+        await websocket.send_json({"type": "error", "message": "Simulation not found"})
         return
 
     command = message.get("command")
 
     if command == "pause":
         engine.pause()
-        await websocket.send_json({
-            "type": "command_response",
-            "command": "pause",
-            "status": "success"
-        })
+        await websocket.send_json(
+            {"type": "command_response", "command": "pause", "status": "success"}
+        )
 
     elif command == "resume":
         engine.resume()
-        await websocket.send_json({
-            "type": "command_response",
-            "command": "resume",
-            "status": "success"
-        })
+        await websocket.send_json(
+            {"type": "command_response", "command": "resume", "status": "success"}
+        )
 
     elif command == "step":
         event = engine.step()
-        await websocket.send_json({
-            "type": "command_response",
-            "command": "step",
-            "status": "success",
-            "event": event.to_dict() if event else None
-        })
+        await websocket.send_json(
+            {
+                "type": "command_response",
+                "command": "step",
+                "status": "success",
+                "event": event.to_dict() if event else None,
+            }
+        )
 
     elif command == "get_state":
-        await websocket.send_json({
-            "type": "state_update",
-            "data": engine.get_state_snapshot()
-        })
+        await websocket.send_json({"type": "state_update", "data": engine.get_state_snapshot()})
 
     elif command == "get_gantt":
-        await websocket.send_json({
-            "type": "gantt_update",
-            "data": engine.get_gantt_data()
-        })
+        await websocket.send_json({"type": "gantt_update", "data": engine.get_gantt_data()})
 
     elif command == "get_statistics":
-        await websocket.send_json({
-            "type": "statistics_update",
-            "data": engine.statistics.to_dict()
-        })
+        await websocket.send_json(
+            {"type": "statistics_update", "data": engine.statistics.to_dict()}
+        )
 
     else:
-        await websocket.send_json({
-            "type": "error",
-            "message": f"Unknown command: {command}"
-        })
+        await websocket.send_json({"type": "error", "message": f"Unknown command: {command}"})
 
 
 @router.get("/ws/connections/{simulation_id}")
@@ -247,5 +213,5 @@ async def get_connection_count(simulation_id: str):
     """Get number of active WebSocket connections for a simulation."""
     return {
         "simulation_id": simulation_id,
-        "connections": manager.get_connection_count(simulation_id)
+        "connections": manager.get_connection_count(simulation_id),
     }

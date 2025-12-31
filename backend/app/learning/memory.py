@@ -7,9 +7,9 @@ decision history and enables learning from past choices.
 Based on the thesis by Salah Ben Hédi Bousbia (2006), Chapter III.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Optional
-from collections import defaultdict
 
 
 @dataclass
@@ -29,6 +29,7 @@ class DecisionRecord:
         performance_result: Measured performance after the decision
         weight_at_decision: Strategy weights when decision was made
     """
+
     timestamp: float
     decision_cycle: int
     strategy_used: str
@@ -46,7 +47,7 @@ class DecisionRecord:
             "context_state": self.context_state,
             "decision_made": self.decision_made,
             "performance_result": self.performance_result,
-            "weight_at_decision": self.weight_at_decision
+            "weight_at_decision": self.weight_at_decision,
         }
 
     @classmethod
@@ -59,7 +60,7 @@ class DecisionRecord:
             context_state=data["context_state"],
             decision_made=data["decision_made"],
             performance_result=data.get("performance_result"),
-            weight_at_decision=data.get("weight_at_decision", {})
+            weight_at_decision=data.get("weight_at_decision", {}),
         )
 
 
@@ -110,7 +111,7 @@ class DecisionMemory:
         context_state: dict[str, Any],
         decision_made: Any,
         timestamp: float,
-        current_weights: Optional[dict[str, float]] = None
+        current_weights: Optional[dict[str, float]] = None,
     ) -> DecisionRecord:
         """
         Add a new decision record to memory.
@@ -133,7 +134,7 @@ class DecisionMemory:
             strategy_used=strategy_used,
             context_state=context_state,
             decision_made=decision_made,
-            weight_at_decision=current_weights.copy() if current_weights else {}
+            weight_at_decision=current_weights.copy() if current_weights else {},
         )
 
         self.records.append(record)
@@ -144,7 +145,9 @@ class DecisionMemory:
             removed = self.records.pop(0)
             # Update cached stats by removing old record's contribution
             if removed.performance_result is not None:
-                self._strategy_total_performance[removed.strategy_used] -= removed.performance_result
+                self._strategy_total_performance[
+                    removed.strategy_used
+                ] -= removed.performance_result
                 self._strategy_decision_count[removed.strategy_used] -= 1
 
         return record
@@ -254,10 +257,7 @@ class DecisionMemory:
         return [r for r in self.records if r.strategy_used == strategy_code]
 
     def find_similar_contexts(
-        self,
-        current_context: dict[str, Any],
-        similarity_keys: list[str],
-        max_results: int = 5
+        self, current_context: dict[str, Any], similarity_keys: list[str], max_results: int = 5
     ) -> list[DecisionRecord]:
         """
         Find past decisions made in similar contexts.
@@ -292,7 +292,9 @@ class DecisionMemory:
                         if current_val == past_val == 0:
                             score += 1.0
                         else:
-                            diff = abs(current_val - past_val) / max(abs(current_val), abs(past_val), 1)
+                            diff = abs(current_val - past_val) / max(
+                                abs(current_val), abs(past_val), 1
+                            )
                             score += 1.0 - min(diff, 1.0)
                     # Handle equality for other types
                     elif current_val == past_val:
@@ -318,7 +320,7 @@ class DecisionMemory:
         return {
             "max_history": self.max_history,
             "decision_cycle": self._decision_cycle,
-            "records": [r.to_dict() for r in self.records]
+            "records": [r.to_dict() for r in self.records],
         }
 
     @classmethod
@@ -326,9 +328,7 @@ class DecisionMemory:
         """Create from dictionary."""
         memory = cls(max_history=data.get("max_history", 100))
         memory._decision_cycle = data.get("decision_cycle", 0)
-        memory.records = [
-            DecisionRecord.from_dict(r) for r in data.get("records", [])
-        ]
+        memory.records = [DecisionRecord.from_dict(r) for r in data.get("records", [])]
         memory._cache_valid = False
         return memory
 

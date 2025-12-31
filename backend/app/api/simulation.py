@@ -4,16 +4,17 @@ Simulation control API endpoints.
 Provides REST endpoints for creating, controlling, and monitoring simulations.
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
-from pydantic import BaseModel, Field
-from typing import Optional
-from enum import Enum
 import asyncio
 import uuid
+from enum import Enum
+from typing import Optional
 
-from ..config import SimulationMode, ProductEntryMode, SimulationConfig, LearningConfig
-from ..models.workshop import Workshop, create_workshop
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from pydantic import BaseModel, Field
+
+from ..config import LearningConfig, ProductEntryMode, SimulationConfig, SimulationMode
 from ..models.job import create_job_from_dict
+from ..models.workshop import Workshop, create_workshop
 from ..simulation.engine import SimulationEngine, SimulationState, create_simulation
 
 router = APIRouter(prefix="/simulation", tags=["simulation"])
@@ -25,6 +26,7 @@ _simulation_tasks: dict[str, asyncio.Task] = {}
 
 class SimulationModeEnum(str, Enum):
     """Simulation mode for API."""
+
     FAST = "fast"
     REAL_TIME = "real_time"
     STEP = "step"
@@ -32,6 +34,7 @@ class SimulationModeEnum(str, Enum):
 
 class ProductEntryModeEnum(str, Enum):
     """Product entry mode for API."""
+
     ONE_BY_ONE = "one_by_one"
     BATCH = "batch"
     CONSTANT = "constant"
@@ -40,6 +43,7 @@ class ProductEntryModeEnum(str, Enum):
 
 class LearningConfigRequest(BaseModel):
     """Learning configuration request."""
+
     enabled: bool = True
     forgetting_factor: float = Field(default=0.9, ge=0.0, le=1.0)
     performance_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
@@ -49,6 +53,7 @@ class LearningConfigRequest(BaseModel):
 
 class CreateSimulationRequest(BaseModel):
     """Request to create a new simulation."""
+
     name: str = "Simulation"
     mode: SimulationModeEnum = SimulationModeEnum.FAST
     num_machines: int = Field(default=5, ge=1, le=100)
@@ -60,6 +65,7 @@ class CreateSimulationRequest(BaseModel):
 
 class ScheduleProductsRequest(BaseModel):
     """Request to schedule products for simulation."""
+
     job_ids: list[int]
     entry_mode: ProductEntryModeEnum = ProductEntryModeEnum.ONE_BY_ONE
     interval: Optional[float] = Field(default=10.0, ge=0.1)
@@ -69,6 +75,7 @@ class ScheduleProductsRequest(BaseModel):
 
 class SimulationResponse(BaseModel):
     """Response with simulation info."""
+
     id: str
     name: str
     state: str
@@ -79,6 +86,7 @@ class SimulationResponse(BaseModel):
 
 class StartSimulationRequest(BaseModel):
     """Request to start simulation."""
+
     max_time: Optional[float] = None
 
 
@@ -92,9 +100,7 @@ async def create_simulation_endpoint(request: CreateSimulationRequest):
     """
     # Create workshop
     workshop = create_workshop(
-        name=request.name,
-        num_machines=request.num_machines,
-        machine_names=request.machine_names
+        name=request.name, num_machines=request.num_machines, machine_names=request.machine_names
     )
 
     # Add job types if provided
@@ -111,21 +117,19 @@ async def create_simulation_endpoint(request: CreateSimulationRequest):
             forgetting_factor=request.learning.forgetting_factor,
             performance_threshold=request.learning.performance_threshold,
             reinforcement_signal=request.learning.reinforcement_signal,
-            mutation_rate=request.learning.mutation_rate
+            mutation_rate=request.learning.mutation_rate,
         )
 
     # Map mode
     mode_map = {
         SimulationModeEnum.FAST: SimulationMode.FAST,
         SimulationModeEnum.REAL_TIME: SimulationMode.REALTIME,
-        SimulationModeEnum.STEP: SimulationMode.STEP
+        SimulationModeEnum.STEP: SimulationMode.STEP,
     }
 
     # Create simulation config
     config = SimulationConfig(
-        mode=mode_map[request.mode],
-        learning=learning_config,
-        realtime_speed=request.speed_factor
+        mode=mode_map[request.mode], learning=learning_config, realtime_speed=request.speed_factor
     )
 
     # Create simulation engine
@@ -139,7 +143,7 @@ async def create_simulation_endpoint(request: CreateSimulationRequest):
         state=engine.state.name,
         current_time=engine.clock.current_time,
         products_completed=0,
-        events_pending=len(engine.event_queue)
+        events_pending=len(engine.event_queue),
     )
 
 
@@ -161,17 +165,14 @@ async def schedule_products(simulation_id: str, request: ScheduleProductsRequest
         raise HTTPException(status_code=404, detail="Simulation not found")
 
     if engine.state not in (SimulationState.IDLE, SimulationState.PAUSED):
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot schedule while simulation is running"
-        )
+        raise HTTPException(status_code=400, detail="Cannot schedule while simulation is running")
 
     # Map entry mode
     mode_map = {
         ProductEntryModeEnum.ONE_BY_ONE: ProductEntryMode.ONE_BY_ONE,
         ProductEntryModeEnum.BATCH: ProductEntryMode.BATCH,
         ProductEntryModeEnum.CONSTANT: ProductEntryMode.CONSTANT,
-        ProductEntryModeEnum.RANDOM: ProductEntryMode.RANDOM
+        ProductEntryModeEnum.RANDOM: ProductEntryMode.RANDOM,
     }
 
     engine.schedule_products(
@@ -179,21 +180,19 @@ async def schedule_products(simulation_id: str, request: ScheduleProductsRequest
         entry_mode=mode_map[request.entry_mode],
         interval=request.interval,
         batch_size=request.batch_size,
-        lambda_param=request.lambda_param
+        lambda_param=request.lambda_param,
     )
 
     return {
         "status": "scheduled",
         "products_scheduled": len(request.job_ids),
-        "events_pending": len(engine.event_queue)
+        "events_pending": len(engine.event_queue),
     }
 
 
 @router.post("/{simulation_id}/start")
 async def start_simulation(
-    simulation_id: str,
-    request: StartSimulationRequest,
-    background_tasks: BackgroundTasks
+    simulation_id: str, request: StartSimulationRequest, background_tasks: BackgroundTasks
 ):
     """Start the simulation."""
     engine = _simulations.get(simulation_id)
@@ -210,10 +209,7 @@ async def start_simulation(
     task = asyncio.create_task(run_simulation())
     _simulation_tasks[simulation_id] = task
 
-    return {
-        "status": "started",
-        "simulation_id": simulation_id
-    }
+    return {"status": "started", "simulation_id": simulation_id}
 
 
 @router.post("/{simulation_id}/pause")
@@ -271,10 +267,7 @@ async def step_simulation(simulation_id: str):
         raise HTTPException(status_code=404, detail="Simulation not found")
 
     if engine.state == SimulationState.RUNNING:
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot step while running. Pause first."
-        )
+        raise HTTPException(status_code=400, detail="Cannot step while running. Pause first.")
 
     event = engine.step()
 
@@ -282,7 +275,7 @@ async def step_simulation(simulation_id: str):
         "status": "stepped",
         "event": event.to_dict() if event else None,
         "current_time": engine.clock.current_time,
-        "events_remaining": len(engine.event_queue)
+        "events_remaining": len(engine.event_queue),
     }
 
 
@@ -302,10 +295,7 @@ async def reset_simulation(simulation_id: str):
 
     engine.reset()
 
-    return {
-        "status": "reset",
-        "simulation_id": simulation_id
-    }
+    return {"status": "reset", "simulation_id": simulation_id}
 
 
 @router.delete("/{simulation_id}")
@@ -343,11 +333,13 @@ async def list_simulations():
     """List all active simulations."""
     result = []
     for sim_id, engine in _simulations.items():
-        result.append({
-            "id": sim_id,
-            "name": engine.workshop.name,
-            "state": engine.state.name,
-            "current_time": engine.clock.current_time,
-            "products_completed": engine.statistics.total_products_completed
-        })
+        result.append(
+            {
+                "id": sim_id,
+                "name": engine.workshop.name,
+                "state": engine.state.name,
+                "current_time": engine.clock.current_time,
+                "products_completed": engine.statistics.total_products_completed,
+            }
+        )
     return {"simulations": result}
