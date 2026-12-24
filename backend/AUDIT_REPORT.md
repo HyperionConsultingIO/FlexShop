@@ -76,10 +76,10 @@ backend/
 | Hardcoded secrets | ✅ None found | |
 | SQL injection | ✅ N/A | No database |
 | Input validation | ✅ Pydantic | All endpoints validated |
-| CORS configuration | ⚠️ Open | Configured for `*` (development mode) |
+| CORS configuration | ✅ Restricted | Origins listed in `CORS_ORIGINS` |
 | Dependency vulnerabilities | ✅ None | Checked via pip-audit |
 
-**Recommendation:** Before production deployment, restrict CORS origins.
+**Recommendation:** Before production deployment, set `CORS_ORIGINS` to your own website and add a login.
 
 ### 1.4 Dependencies Audit
 
@@ -322,7 +322,7 @@ The FlexShop backend codebase is **ready for open source release**.
 
 ### Production Considerations
 
-- Restrict CORS origins (currently open for development)
+- Set `CORS_ORIGINS` to your own website
 - Consider API versioning for long-term stability
 - Monitor and improve test coverage over time
 

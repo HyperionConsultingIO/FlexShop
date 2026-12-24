@@ -30,26 +30,16 @@ FlexShop is a sophisticated, well-architected manufacturing simulation system im
 
 These **must** be fixed before open source release.
 
-### 1. CORS Allows All Origins (Security Vulnerability)
+### 1. CORS Allows All Origins (Fixed)
 
-**Location:** `backend/app/main.py:82-88`
+The API accepted browser requests from any website, with credentials. It now accepts only the origins listed in
+`CORS_ORIGINS` and clients that send no `Origin` header. `backend/app/origin_guard.py` applies the
+same rule to WebSocket connections and to requests that CORS headers alone would not stop.
 
-```python
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # DANGEROUS - allows any origin
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-```
+An existing `CORS_ORIGINS` list keeps working as written. Add the address of the API itself, for example
+`http://localhost:8000`, if you use "Try it out" on `/docs`.
 
-**Risk:** Allows any website to make credentialed requests to the API. Combined with `allow_credentials=True`, this is a significant XSS attack vector.
-
-**Fix:** Use explicit origins from configuration:
-```python
-allow_origins=settings.cors_origins,  # ["http://localhost:5173", "http://localhost:3000"]
-```
+This does not replace a login: see issue 2.
 
 ---
 
@@ -81,25 +71,11 @@ allow_origins=settings.cors_origins,  # ["http://localhost:5173", "http://localh
 
 ---
 
-### 4. Global Exception Handler Exposes Internal Details
+### 4. Global Exception Handler (Fixed)
 
-**Location:** `backend/app/main.py:146-153`
-
-```python
-@app.exception_handler(Exception)
-async def global_exception_handler(request, exc):
-    return {
-        "error": "Internal server error",
-        "detail": str(exc)  # Exposes internal error messages
-    }
-```
-
-**Risk:** Returns stack traces, file paths, and database details to clients.
-
-**Fix:**
-```python
-detail = str(exc) if settings.debug else "An unexpected error occurred"
-```
+The handler in `backend/app/main.py` returned a dictionary instead of a response, so it failed and the server sent its own
+plain error page. It now logs the full error and returns `{"error": "Internal server error"}` with status 500. Internal
+details are never part of the response.
 
 ---
 
@@ -358,8 +334,8 @@ CONTRIBUTING.md mentions pre-commit hooks but `.pre-commit-config.yaml` doesn't 
 
 | Issue | Action | Effort |
 |-------|--------|--------|
-| CORS vulnerability | Configure explicit origins | 10 min |
-| Exception handler | Hide details in production | 10 min |
+| CORS vulnerability | Fixed: explicit origins | Done |
+| Exception handler | Fixed: details are only logged | Done |
 | CODE_OF_CONDUCT.md | Create from template | 15 min |
 | CHANGELOG.md | Create initial version | 30 min |
 

@@ -10,9 +10,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .api import configuration_router, simulation_router, statistics_router, websocket_router
-from .config import Settings
+from .config import settings
+from .origin_guard import OriginGuardMiddleware
 
 # Configure logging
 logging.basicConfig(
@@ -74,14 +76,17 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Configure CORS
+# Only the websites listed in CORS_ORIGINS may call the API from a browser.
+# The API has no login and sets no cookies, so credentials stay off.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure appropriately for production
-    allow_credentials=True,
+    allow_origins=settings.allowed_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Added last, so it runs first.
+app.add_middleware(OriginGuardMiddleware, allowed_origins=settings.allowed_origins)
 
 # Include routers
 app.include_router(simulation_router, prefix="/api")
@@ -135,9 +140,15 @@ async def api_info():
 # Error handlers
 @app.exception_handler(Exception)
 async def global_exception_handler(request, exc):
-    """Global exception handler."""
-    logger.error(f"Unhandled exception: {exc}", exc_info=True)
-    return {"error": "Internal server error", "detail": str(exc)}
+    """Log the full error and return a response without internal details."""
+    logger.error(f"Unhandled exception: {exc}", exc_info=exc)
+    # This response is built outside CORSMiddleware, so an allowed website needs the header here.
+    origin = request.headers.get("origin")
+    allowed = settings.allowed_origins
+    headers = {}
+    if origin and ("*" in allowed or origin in allowed):
+        headers = {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+    return JSONResponse({"error": "Internal server error"}, status_code=500, headers=headers)
 
 
 def run_server(host: str = "0.0.0.0", port: int = 8000, reload: bool = False):

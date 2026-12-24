@@ -2,7 +2,9 @@
 Configuration management for the Job Shop Scheduling System.
 """
 
+import json
 from enum import Enum
+from pathlib import Path
 from typing import Optional
 
 from pydantic import Field
@@ -26,6 +28,15 @@ class ProductEntryMode(str, Enum):
     RANDOM = "random"  # Poisson arrival process
 
 
+def _as_sent_by_a_browser(origin: str) -> str:
+    """Lower case, no final slash, and no port when it is the default for the scheme."""
+    origin = origin.strip().rstrip("/").lower()
+    for scheme, default_port in (("https://", ":443"), ("http://", ":80")):
+        if origin.startswith(scheme):
+            return origin.removesuffix(default_port)
+    return origin
+
+
 class Settings(BaseSettings):
     """Application settings."""
 
@@ -34,7 +45,13 @@ class Settings(BaseSettings):
     debug: bool = False
     host: str = "0.0.0.0"
     port: int = 8000
-    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    # Websites that may call the API from a browser: a comma-separated or JSON list of
+    # complete origins. Port 8000 is the server itself, for /docs.
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:8000,http://127.0.0.1:8000"
+    )
 
     # Simulation Defaults
     default_simulation_mode: SimulationMode = SimulationMode.REALTIME
@@ -66,8 +83,19 @@ class Settings(BaseSettings):
     # Database (optional)
     database_url: Optional[str] = None
 
+    @property
+    def allowed_origins(self) -> list[str]:
+        """The configured origins as a list."""
+        value = self.cors_origins.strip()
+        entries = json.loads(value) if value.startswith("[") else value.split(",")
+        origins = (_as_sent_by_a_browser(entry) for entry in entries)
+        return [origin for origin in origins if origin]
+
     class Config:
-        env_file = ".env"
+        # The repository's .env, then one in the working directory, which wins.
+        env_file = (Path(__file__).resolve().parents[2] / ".env", ".env")
+        # .env also holds settings for the database, Redis and the frontend.
+        extra = "ignore"
         env_file_encoding = "utf-8"
 
 

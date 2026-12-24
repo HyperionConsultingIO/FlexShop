@@ -6,6 +6,7 @@ from typing import Dict, List
 
 import pytest
 
+from app.config import Settings, settings
 from app.learning.genetic import GeneticOperator, GeneticParameters
 from app.learning.reinforcement import LearningParameters, ReinforcementLearner
 from app.models.job import Job, Task, TaskStatus
@@ -24,6 +25,10 @@ from app.strategies.product_strategies import (
     ShortestQueueSize,
     ShortestWaitingTime,
 )
+
+# app.main reads the allowed websites when it is imported. The tests use the defaults,
+# whatever the environment or a local .env file says.
+settings.cors_origins = Settings.model_fields["cors_origins"].default
 
 
 @pytest.fixture
